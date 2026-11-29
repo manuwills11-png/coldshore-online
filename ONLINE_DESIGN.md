@@ -221,6 +221,10 @@ Online, the county outside Haven is no longer empty between operations. The serv
 
 **Mercedes GLS.** The converted mesh itself is lumpy, with dented panels baked in. Smoothing its normals and subdividing it didn't fix that, so it is unchanged. It needs a different source model.
 
+### Build 71: Checkpoint Bravo tents
+
+Rey stood inside the footprint of one of the checkpoint tents, and the tents were four-sided cones that read as little hills. The tents are now army ridge tents (canvas roof over short side walls, gable ends, a dark open door with a pinned-back flap, ridge pole, uprights and guy ropes), with collision that matches their real footprint, and Rey waits in the open yard in front of them.
+
 ### Build 70: floors and the kiss
 
 - **Sinking through Halden Tower floors.** Your height on a floor is worked out as floor number x storey height. The tower's storeys are 3.4 m, but a save, a story teleport or a different staircase could leave the old 3.1 m value on you, which put you about 0.6 m into the floor by floor 2 (more the higher you went). The storey height now always comes from the building you're standing in (tower 3.4 m, the Hartwell house its own value), so a stale value fixes itself within a frame. Checked on floors 2 and 5 with a forced stale value: eye height stays 1.68 m.
