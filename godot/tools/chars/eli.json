@@ -1,0 +1,5 @@
+{"name": "ELI",
+ "macros": {"gender": 1.0, "age": 0.44, "muscle": 0.45, "weight": 0.42, "height": 0.55, "proportions": 0.6, "caucasian": 1.0, "african": 0.0, "asian": 0.0},
+ "targets": {"nose/nose-scale-horiz-decr": 0.25, "chin/chin-prognathism-decr": 0.15, "eyebrows/eyebrows-trans-up": 0.15, "head/head-oval": 0.3},
+ "skin": "toigo_light_skin_male_freckles", "eyebrows": "eyebrow010", "eyelashes": "eyelashes01",
+ "hair": "short03", "clothes": ["male_worksuit01", "culturalibre_male_boots"]}

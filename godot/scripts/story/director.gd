@@ -97,6 +97,8 @@ func line(id: String, bus := "Master", wait_extra := 0.25) -> void:
 		voice.stream = st; voice.bus = bus; voice.play(); dur = st.get_length()
 	var spk := _speaker_node(who)
 	if spk: spk.talking = true
+	if OS.get_environment("CS_SHOTLINE") != "": print("LINE ", id)
+	if OS.get_environment("CS_SHOTLINE") == id: _shot_line(id)
 	speaking += 1
 	await get_tree().create_timer(dur + wait_extra).timeout
 	speaking -= 1
@@ -104,6 +106,14 @@ func line(id: String, bus := "Master", wait_extra := 0.25) -> void:
 	if sub_lbl.text.contains(L.t): sub_lbl.modulate.a = 0.0
 
 var speaking := 0
+func _shot_line(id: String) -> void:
+	## debug: photograph the screen shortly after a given line starts (CS_SHOTLINE=<line id>)
+	await get_tree().create_timer(float(OS.get_environment("CS_SHOTLINE_DELAY")) if OS.get_environment("CS_SHOTLINE_DELAY") != "" else 1.0).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("user://line_%s.jpg" % id, 0.9)
+	print("STORY line shot ", id)
+	if OS.get_environment("CS_SHOTLINE_QUIT") != "": get_tree().quit()
+
 func until_quiet() -> void:
 	while speaking > 0: await get_tree().process_frame
 

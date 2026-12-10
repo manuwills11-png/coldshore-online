@@ -36,6 +36,14 @@ var game: Node
 var safe_vel := Vector3.ZERO
 var stuck_t := 0.0
 var riding = null            # the vehicle this character is sitting in
+const TINTS := {"ELI": {"hair": Color(0.95, 0.88, 0.8), "worksuit": Color(0.5, 0.47, 0.4), "boots": Color(0.7, 0.62, 0.55)}}
+var face_meshes: Array = []   # meshes carrying the ARKit shapes (body, lashes, brows, teeth, tongue)
+var _blink_t := 2.0
+var _blink := 0.0
+var _jaw := 0.0
+var _look := Vector2.ZERO
+var _look_t := 1.0
+var _shape := 0.0
 
 func setup(w: String, mdl := "", is_armed := true) -> void:
 	who = w; model_name = mdl if mdl != "" else w; armed = is_armed
@@ -46,7 +54,15 @@ func _ready() -> void:
 	add_to_group("npcs")
 	collision_layer = 2; collision_mask = 1
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.75; cs.shape = cap; cs.position.y = 0.88; add_child(cs)
-	model = (load("res://assets/models/people_%s.glb" % model_name) as PackedScene).instantiate(); add_child(model); model.rotation.y = PI
+	var hi := "res://assets/models/chars/%s.glb" % model_name.to_lower()
+	if ResourceLoader.exists(hi):
+		# new-generation character (MPFB body, ARKit face shapes, 53-bone rig)
+		model = (load(hi) as PackedScene).instantiate(); add_child(model); model.rotation.y = PI
+		load("res://scripts/char_look.gd").dress(model, TINTS.get(model_name, {}))
+		for mi in model.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).find_blend_shape_by_name("jawOpen") >= 0: face_meshes.append(mi)
+	else:
+		model = (load("res://assets/models/people_%s.glb" % model_name) as PackedScene).instantiate(); add_child(model); model.rotation.y = PI
 	anim = model.find_child("AnimationPlayer", true, false)
 	for a in ["Idle", "Walk", "Run", "Aim", "Talk", "Down", "Sit", "Heal"]:
 		if anim and anim.has_animation(a): anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
@@ -64,6 +80,7 @@ func _hand_gun() -> void:
 	var length := 0.82 if who == "REY" else 0.22
 	for s in model.find_children("*", "Skeleton3D", true, false):
 		var bone: int = (s as Skeleton3D).find_bone("Hand.R")
+		if bone < 0: bone = (s as Skeleton3D).find_bone("hand_r")
 		if bone < 0: break
 		var ba := BoneAttachment3D.new(); ba.bone_idx = bone; s.add_child(ba)
 		var m: Node3D = wb.clone_of(src)
@@ -105,6 +122,35 @@ func revived() -> void:
 
 func _bark(id: String) -> void:
 	if id != "" and game.director: game.director.bark(id)
+
+func _set_face(name_: String, v: float) -> void:
+	for m in face_meshes:
+		var i: int = (m as MeshInstance3D).find_blend_shape_by_name(name_)
+		if i >= 0: (m as MeshInstance3D).set_blend_shape_value(i, v)
+
+func _process(dt: float) -> void:
+	## a living face: blinks, small eye darts, and a syllable-paced jaw with changing lip shapes while speaking
+	if face_meshes.is_empty() or not visible: return
+	_blink_t -= dt
+	if _blink_t <= 0.0: _blink = 1.0; _blink_t = randf_range(2.2, 5.5) * (0.6 if talking else 1.0)
+	_blink = maxf(_blink - dt * 7.0, 0.0)
+	var b := sin(_blink * PI)
+	_set_face("eyeBlinkLeft", b); _set_face("eyeBlinkRight", b)
+	_look_t -= dt
+	if _look_t <= 0.0: _look = Vector2(randf_range(-0.25, 0.25), randf_range(-0.12, 0.1)); _look_t = randf_range(0.6, 2.5)
+	_set_face("eyeLookOutLeft", maxf(-_look.x, 0)); _set_face("eyeLookInRight", maxf(-_look.x, 0))
+	_set_face("eyeLookInLeft", maxf(_look.x, 0)); _set_face("eyeLookOutRight", maxf(_look.x, 0))
+	_set_face("eyeLookUpLeft", maxf(_look.y, 0)); _set_face("eyeLookUpRight", maxf(_look.y, 0))
+	_set_face("eyeLookDownLeft", maxf(-_look.y, 0)); _set_face("eyeLookDownRight", maxf(-_look.y, 0))
+	var t := Time.get_ticks_msec() / 1000.0
+	var target := 0.0
+	if talking:
+		target = clampf(0.18 + 0.22 * sin(t * 11.0) + 0.12 * sin(t * 17.3 + 1.0) + 0.08 * sin(t * 5.1), 0.0, 0.55)
+		_shape = 0.5 + 0.5 * sin(t * 3.7)
+	_jaw = lerpf(_jaw, target, minf(dt * 18.0, 1.0))
+	_set_face("jawOpen", _jaw * 0.8); _set_face("mouthClose", 0.0)
+	_set_face("mouthFunnel", _jaw * 0.6 * _shape); _set_face("mouthStretchLeft", _jaw * 0.4 * (1.0 - _shape)); _set_face("mouthStretchRight", _jaw * 0.4 * (1.0 - _shape))
+	_set_face("browInnerUp", 0.15 * _jaw if talking else 0.0)
 
 func _physics_process(dt: float) -> void:
 	if riding:

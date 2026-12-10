@@ -76,6 +76,24 @@ face budget, and Cycles-bakes the high-poly source onto the low-poly as albedo, 
 and the boats' panel detail live in the normal maps). Container paints are hue shifts of the blue original that leave the rust
 alone (`tools/recolor_glb.py`). `tools/lookdev.tscn` renders every model in `assets/models/harbor` for review.
 
+## Characters (new generation, in progress)
+
+Eli is the first character rebuilt; the rest of the cast follows the same pipeline.
+
+- **Body and face:** MakeHuman/MPFB2 (github.com/makehumancommunity/mpfb2, CC0 assets) with the CC0 asset packs from
+  makehumancommunity.org: system assets (eyes, teeth, tongue, lashes), natural male skins (Eli: freckled light skin),
+  short03 hair, the mechanic's work suit and boots.
+- **Face:** the 52 ARKit blendshapes (faceunits01 pack, CC0) on the body, carried onto lashes, brows, teeth and tongue
+  with a surface-deform bind so they move together. In game: random blinks, eye darts, and a syllable-paced jaw and lip
+  shapes while speaking (`npc.gd`); proper lip sync from the voice files comes next.
+- **Rig:** MPFB's 53-bone game-engine skeleton (fingers included). The old 11 clips are retargeted onto it
+  (`tools/blender/build_character.py`, armature-space rotation deltas), fingers rest in a relaxed curl.
+- **Materials:** `scripts/char_look.gd` makes skin/cloth opaque, hair and lashes alpha-cut, adds subsurface scattering and a
+  pore-detail normal to the skin, and applies wardrobe tints.
+
+Rebuild a character: `python3 -I tools/blender/build_character.py -- tools/chars/eli.json assets/models/chars/eli.glb assets/models/people_ELI.glb`
+(needs Blender's `bpy` module and MPFB installed as an add-on with the asset packs in its user-data folder).
+
 ## Co-op (phase 2)
 
 Up to 6 players over the internet through the existing ColdShore server on Render (`wss://coldshore-online.onrender.com/godot`,
