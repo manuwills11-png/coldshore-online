@@ -47,6 +47,11 @@ var rain: GPUParticles3D
 var rain_snd: AudioStreamPlayer
 var dark_inside := false
 var e_was := false
+# ---- driving
+const VEHICLE := preload("res://scripts/vehicle.gd")
+var driving: Node = null
+var hotwire_t := 0.0
+var drive_e_was := false
 
 func _ready() -> void:
 	name = "Game"
@@ -60,6 +65,7 @@ func _ready() -> void:
 	_environment()
 	var mcl := CanvasLayer.new(); add_child(mcl)
 	if "--story" in args: mode = "story"
+	if "--solo" in args: mode = "solo"
 	if "--story-continue" in args or Net.get_meta("boot", "") == "continue": mode = "story"; story_continue = true; Net.set_meta("boot", "")
 	if net_test.begins_with("host"): mode = "host"
 	elif net_test.begins_with("join"):
@@ -100,6 +106,7 @@ func _ready() -> void:
 	started = true
 	if story: _start_story()
 	if "--storytest" in OS.get_cmdline_user_args(): _run_story_test()
+	if "--drivetest" in OS.get_cmdline_user_args(): _run_drive_test()
 	if auto_test != "": _run_auto_test()
 	if net_test != "": _run_net_test()
 
@@ -178,18 +185,108 @@ func _spawn() -> void:
 	var cl := CanvasLayer.new(); cl.add_child(hud); add_child(cl)
 	player.hud_changed.connect(hud.refresh); hud.refresh()
 
+## ---------- driving: any car in the county can be hotwired; a hotwired car stays drivable
+func _nearest_car(r: float) -> Node3D:
+	var best: Node3D = null; var bd := r
+	for c in get_tree().get_nodes_in_group("vehicles") + get_tree().get_nodes_in_group("cars"):
+		if not is_instance_valid(c): continue
+		var d: float = c.global_position.distance_to(player.global_position)
+		if d < bd: bd = d; best = c
+	return best
+
+func make_vehicle(static_car: Node3D) -> Node:
+	## swap a parked (static) car for a drivable one, keeping its model, paint and place
+	var mdl: Node3D = null
+	for ch in static_car.get_children():
+		if ch is Node3D and not (ch is CollisionShape3D) and not (ch is OmniLight3D): mdl = ch; break
+	var xf := static_car.global_transform
+	var kind := String(mdl.name).to_lower() if mdl else ""
+	var v := RigidBody3D.new(); v.set_script(VEHICLE)
+	if mdl: static_car.remove_child(mdl); mdl.transform = Transform3D.IDENTITY
+	v.setup(mdl if mdl else world.clone_of("car:Car"), kind)
+	static_car.queue_free()
+	add_child(v); v.global_transform = Transform3D(Basis(Vector3.UP, xf.basis.get_euler().y), xf.origin + Vector3.UP * 0.4)
+	return v
+
+func enter_vehicle(v: Node) -> void:
+	driving = v; player.driving = v; v.driver = player; v.engine_on = true
+	player.visible = false; player.collision_layer = 0; player.collision_mask = 0; player.frozen = true
+	v.cam_yaw = v.rotation.y; v.cam.global_position = v.global_position + Vector3.UP * 3; v.cam.current = true
+	v.set_lights(night)
+	var seat := 1
+	for n in npcs.values():
+		if n.mode == "follow" and not n.down and n.global_position.distance_to(v.global_position) < 30.0 and seat < v.seats.size():
+			n.riding = v; v.riders[seat] = n; n.collision_layer = 0; n.collision_mask = 0; seat += 1
+	hud.toast("W/S drive · A/D steer · Space handbrake · C camera · E get out")
+
+func exit_vehicle() -> void:
+	var v := driving
+	if v == null: return
+	if v.linear_velocity.length() > 4.0: hud.toast("Slow down to get out"); return
+	v.engine_on = false; v.driver = null; v.throttle = 0; v.brake = 0.4; v.set_lights(false)
+	var side: Vector3 = v.global_basis.x * (v.box.size.x * 0.5 + 0.9)
+	var out: Vector3 = v.global_position - side
+	out.y = world.height_at(out.x, out.z) + 0.1
+	player.global_position = out; player.rotation.y = v.rotation.y
+	player.visible = true; player.collision_layer = 2; player.collision_mask = 1 | 4; player.frozen = false; player.driving = null; player.velocity = Vector3.ZERO
+	player.cam.current = true
+	var k := 0
+	for i in v.riders.size():
+		var n = v.riders[i]
+		if n and is_instance_valid(n):
+			n.riding = null; n.collision_layer = 2; n.collision_mask = 1; v.riders[i] = null
+			var p: Vector3 = v.global_position + side * (1.0 if k % 2 == 0 else -1.0) * 1.2 + v.global_basis.z * (k * 1.2)
+			p.y = world.height_at(p.x, p.z) + 0.1; n.global_position = p; k += 1
+	driving = null
+
+func _drive_tick(dt: float) -> void:
+	var e_now := Input.is_key_pressed(KEY_E)
+	if driving:
+		driving.drive_input(dt)
+		player.global_position = driving.global_position + Vector3.UP * 0.6
+		if e_now and not drive_e_was: exit_vehicle()
+		var c_now := Input.is_key_pressed(KEY_C)
+		if c_now and not c_was: driving.cam_mode = 1 - driving.cam_mode
+		c_was = c_now
+		hud.prompt = "%d km/h%s" % [int(driving.linear_velocity.length() * 3.6), "   ·   car %d%%" % int(driving.hp) if driving.hp < 100 else ""]
+		drive_e_was = e_now
+		return
+	drive_e_was = e_now
+	if player.frozen or player.dead or player.down: hotwire_t = 0.0; return
+	var c := _nearest_car(3.4)
+	if c == null or (director and director.in_cut): hotwire_t = 0.0; return
+	if c.is_in_group("vehicles"):
+		if c.hp <= 0: hud.prompt = "This one's wrecked"; return
+		hud.prompt = "E   Drive"
+		if e_now and not e_was_car: enter_vehicle(c)
+	else:
+		var need := 2.0 if background == "mechanic" else 3.5
+		if npcs.has("ELI") and npcs.ELI.mode == "follow" and npcs.ELI.global_position.distance_to(c.global_position) < 8: need *= 0.7
+		hud.prompt = "Hold E   Hotwire" + (" (%d%%)" % int(hotwire_t / need * 100) if hotwire_t > 0 else "")
+		if e_now:
+			hotwire_t += dt
+			if hotwire_t >= need:
+				hotwire_t = 0.0
+				var v = make_vehicle(c)
+				enter_vehicle(v)
+		else: hotwire_t = 0.0
+	e_was_car = e_now
+
+var e_was_car := false
+var c_was := false
+
 ## ---------- story mode
 func _start_story() -> void:
 	if OS.get_environment("CS_SHOTSTEP") != "":
 		# screenshot runs: start at a given beat (with the party it would have by then)
 		var st := OS.get_environment("CS_SHOTSTEP")
-		var party := {"drive": [], "wreck": [], "hollow": [], "eli": [], "dawn": ["ELI"], "bravo": ["ELI"], "hold": ["ELI"], "clinic": ["ELI", "REY"], "goodbye": ["ELI", "REY"], "dusk": ["ELI", "REY", "JUN", "MIA"]}
+		var party := {"drive": [], "wreck": [], "hollow": [], "eli": [], "dawn": ["ELI"], "bravo": ["ELI"], "hold": ["ELI"], "clinic": ["ELI", "REY"], "goodbye": ["ELI", "REY"], "dusk": ["ELI", "REY", "JUN", "MIA"], "gate": ["ELI", "REY", "JUN", "MIA"], "union": ["ELI", "REY", "JUN", "MIA"], "fuel": ["ELI", "REY"], "fire": [], "siege": ["ELI", "REY", "JUN"], "morning": ["ELI", "REY", "JUN"]}
 		FileAccess.open("user://story_day6.json", FileAccess.WRITE).store_string(JSON.stringify({"step": st, "flags": {}, "bg": "mechanic", "look": "PM1", "party": party.get(st, []),
-			"player": {"hp": 100, "owned": [true, false, st in ["clinic", "goodbye", "dusk"]], "ammo": [[12, 16], [0, 0], [6, 12]], "torch": true}}))
+			"player": {"hp": 100, "owned": [true, false, st in ["clinic", "goodbye", "dusk", "gate", "union", "fuel", "fire", "siege", "morning"]], "ammo": [[12, 16], [0, 0], [6, 12]], "torch": true}}))
 		story_continue = true
 	director = Node.new(); director.name = "Director"; director.set_script(load("res://scripts/story/director.gd")); director.game = self; add_child(director)
 	director.look = Net.my_look
-	chapter = Node.new(); chapter.name = "Day6"; chapter.set_script(load("res://scripts/story/day6.gd")); add_child(chapter)
+	chapter = Node.new(); chapter.name = "Day6"; chapter.set_script(load("res://scripts/story/part2.gd")); add_child(chapter)
 	hud.objective_mode = true
 	chapter.start(story_continue)
 
@@ -322,6 +419,8 @@ func _process(dt: float) -> void:
 	if not started: return
 	_net_tick(dt)
 	if story and director: _story_tick(dt)
+	elif hud: hud.prompt = ""
+	_drive_tick(dt)
 	# Wake a slice of sleeping zombies each frame when any player gets near them (the host does this for everyone).
 	var n := zombies.size()
 	if n == 0 or not Net.is_host(): pass
@@ -517,6 +616,44 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.keycode == KEY_ENTER and player and player.dead and not Net.online():
 		get_tree().reload_current_scene()
 
+## ---------- automated driving check
+func _run_drive_test() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var c: Node3D = null; var bd := 1e9
+	for car in get_tree().get_nodes_in_group("cars"):
+		var d: float = car.global_position.distance_to(Vector3(-100, 8, 0))
+		if d < bd: bd = d; c = car
+	var v = make_vehicle(c)
+	await get_tree().physics_frame
+	v.global_position = Vector3(-150, world.height_at(-150, 0) + 1.0, 0.0); v.rotation = Vector3(0, -PI / 2, 0)    # facing +x, east along Main St
+	v.linear_velocity = Vector3.ZERO
+	enter_vehicle(v)
+	for f in 60: await get_tree().physics_frame
+	print("DRIVE settled y=", snappedf(v.global_position.y - world.height_at(v.global_position.x, v.global_position.z), 0.01), " up=", snappedf(v.global_basis.y.y, 0.01), " contacts=", v.wheels.filter(func(w): return w.contact).size())
+	for other in get_tree().get_nodes_in_group("cars"):
+		if other.global_position.x > -150 and other.global_position.x < -60 and absf(other.global_position.z) < 8: other.queue_free()
+	var z = spawn_zombie("ZA", Vector3(-128, world.height_at(-128, 0.5), 0.5))
+	var x0: float = v.global_position.x
+	for f in 360:
+		v.throttle = 1.0; v.brake = 0.0; v.steer = 0.0
+		await get_tree().physics_frame
+		if f % 60 == 59: print("DRIVE t=%.1f speed=%.1f km/h pos=%s up=%.2f box=%s" % [(f + 1) / 60.0, v.linear_velocity.length() * 3.6, v.global_position, v.global_basis.y.y, v.box.size])
+	print("DRIVE zombie state=", z.state, " (7=dead) hp=", int(z.hp), " car hp=", int(v.hp))
+	for f in 120:
+		v.throttle = 0.0; v.brake = 1.0
+		await get_tree().physics_frame
+	print("DRIVE after braking 2s speed=%.1f km/h" % (v.linear_velocity.length() * 3.6))
+	for f in 240:
+		v.throttle = 0.7; v.steer = 0.45; v.brake = 0
+		await get_tree().physics_frame
+		if f % 40 == 39: print("DRIVE turn f=%d yaw=%.2f up=%.2f speed=%.1f pos=%s hit=%s" % [f, v.rotation.y, v.global_basis.y.y, v.linear_velocity.length() * 3.6, v.global_position, v.get_colliding_bodies().map(func(b): return b.get_parent().name if b.get_parent() else b.name)])
+	print("DRIVE turning: yaw=%.2f up=%.2f speed=%.1f" % [v.rotation.y, v.global_basis.y.y, v.linear_velocity.length() * 3.6])
+	for f in 30: v.throttle = 0; v.brake = 1; await get_tree().physics_frame
+	for f in 60: await get_tree().physics_frame
+	exit_vehicle()
+	print("DRIVE exited, player at ", player.global_position, " visible=", player.visible)
+	get_tree().quit()
+
 ## ---------- automated story run-through: plays every beat with a robot player, logs and screenshots
 func _run_story_test() -> void:
 	Engine.time_scale = float(OS.get_environment("CS_TIMESCALE")) if OS.get_environment("CS_TIMESCALE") != "" else 3.0
@@ -531,6 +668,7 @@ func _run_story_test() -> void:
 			if last_step == "done": break
 		if D._choice_open: D.auto_choice(0)
 		if D.note_panel.visible: D.close_note()
+		if chapter.has_method("robot"): chapter.robot()
 		if OS.get_environment("CS_DIETEST") != "" and not Net.has_meta("died_once") and Time.get_ticks_msec() - t0 > 8000:
 			Net.set_meta("died_once", 1); print("STORY test: killing the player at ", last_step); player.hurt(999.0, player.global_position); return
 		if player.dead: print("STORY player died at ", last_step); break

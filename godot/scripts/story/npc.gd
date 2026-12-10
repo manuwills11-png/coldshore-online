@@ -35,13 +35,14 @@ var flash: OmniLight3D
 var game: Node
 var safe_vel := Vector3.ZERO
 var stuck_t := 0.0
+var riding = null            # the vehicle this character is sitting in
 
 func setup(w: String, mdl := "", is_armed := true) -> void:
 	who = w; model_name = mdl if mdl != "" else w; armed = is_armed
 
 func _ready() -> void:
 	game = get_node("/root/Game")
-	pname = {"ELI": "Eli", "REY": "Reyes", "JUN": "June", "MIA": "Mia", "TOM": "Tom", "KES": "Kessler"}.get(who, who)
+	pname = {"ELI": "Eli", "REY": "Reyes", "JUN": "June", "MIA": "Mia", "TOM": "Tom", "KES": "Kessler", "DAR": "Dara", "TEO": "Teo"}.get(who, who)
 	add_to_group("npcs")
 	collision_layer = 2; collision_mask = 1
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.75; cs.shape = cap; cs.position.y = 0.88; add_child(cs)
@@ -106,6 +107,8 @@ func _bark(id: String) -> void:
 	if id != "" and game.director: game.director.bark(id)
 
 func _physics_process(dt: float) -> void:
+	if riding:
+		velocity = Vector3.ZERO; _play("Sit"); return
 	if not is_on_floor(): velocity.y -= gravity * dt
 	fire_t -= dt; heal_cd -= dt; bark_cd -= dt
 	flash.light_energy = maxf(flash.light_energy - dt * 70.0, 0)

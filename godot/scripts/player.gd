@@ -33,6 +33,7 @@ var noise_r := 6.0         # footsteps carry this far
 var has_torch := true
 var owned := [true, true, true]
 var limp := 0.0            # story: hurt from the crash
+var driving: Node = null   # the vehicle you're in
 var kills := 0
 var headshots := 0
 
@@ -178,6 +179,7 @@ func _reload() -> void:
 	_play(audio_misc, "reload")
 
 func _physics_process(dt: float) -> void:
+	if driving: return
 	if down and not dead:
 		bleed -= dt
 		velocity.x = move_toward(velocity.x, 0, dt * 8); velocity.z = move_toward(velocity.z, 0, dt * 8)
@@ -357,6 +359,8 @@ func _on_hit(hit: Dictionary, dir: Vector3, g: Gun) -> void:
 func hurt(amount: float, from: Vector3) -> void:
 	if dead: return
 	if down: return
+	if driving:     # the dead claw at the car, not at you
+		driving.damage(amount * 0.4); return
 	health -= amount; hurt_flash = 1.0; shake = maxf(shake, 0.6)
 	var away := (global_position - from); away.y = 0
 	velocity += away.normalized() * 2.5

@@ -325,7 +325,7 @@
 },
 "k_hour": {
 "s": "ELI",
-"t": "Harbor's an hour on foot. Longer with the dead out."
+"t": "Harbor's at the end of Main Street. Stay off the open road. Sound carries down there."
 },
 "k_aunt": {
 "s": "MIA",
@@ -398,5 +398,277 @@
 "x_j_move": {
 "s": "JUN",
 "t": "Keep moving."
+},
+"h_lights": {
+"s": "ELI",
+"t": "Floodlights. Somebody down there has diesel."
+},
+"h_grd1": {
+"s": "GRD",
+"t": "Stop right there! Hands where I can see them! Nobody moves!"
+},
+"h_grd2": {
+"s": "GRD",
+"t": "Get Dara. Now!"
+},
+"h_dar1": {
+"s": "DAR",
+"t": "That's far enough. Reyes? Luis Reyes, in my harbor? Last time I saw you, you had a rifle pointed at my boats."
+},
+"h_rey1": {
+"s": "REY",
+"t": "I'm not here as a soldier, Dara. Look who I brought you."
+},
+"h_mia1": {
+"s": "MIA",
+"t": "Aunt Dara?"
+},
+"h_dar2": {
+"s": "DAR",
+"t": "Mia? Mia. Oh, sweetheart, come here. Where's your dad? Where's Tom?"
+},
+"h_jun1": {
+"s": "JUN",
+"t": "He was bitten at the clinic. He held on long enough to know she was safe. I'm so sorry."
+},
+"h_c_prom": {
+"s": "YOU",
+"t": "I promised him I would get her to you."
+},
+"h_c_ask": {
+"s": "YOU",
+"t": "He asked us to bring her here. So we did."
+},
+"h_dar3": {
+"s": "DAR",
+"t": "Open the gate. ...I said open it!"
+},
+"h_walk1": {
+"s": "DAR",
+"t": "So here's where we are. Forty-odd people, one working generator, and a fence made of shipping pallets."
+},
+"h_walk2": {
+"s": "DAR",
+"t": "Dockworkers, fishermen, two schoolteachers and a dentist. We vote on everything. Even dinner. Especially dinner."
+},
+"h_eli_wall": {
+"s": "ELI",
+"t": "I never thought I'd be this happy to see a wall."
+},
+"h_sam1": {
+"s": "DAR",
+"t": "And you must be Sam's sibling. Same stubborn face. Sam came through here. Swore they'd bring proof. Halden's dosing records. Proof the water was poisoned on purpose."
+},
+"h_c_where": {
+"s": "YOU",
+"t": "Where is Sam now?"
+},
+"h_c_trust": {
+"s": "YOU",
+"t": "Why should I trust you?"
+},
+"h_r_where": {
+"s": "DAR",
+"t": "North. Station Nine. Sam wouldn't wait for me, and I couldn't walk away from forty people to follow."
+},
+"h_r_trust": {
+"s": "DAR",
+"t": "Because I'm the only one here who wants everybody to know what happened. Hart wants it quiet. Halden wants it buried."
+},
+"h_air": {
+"s": "DAR",
+"t": "With that proof, we go on the air from the lighthouse. Every network, up and down the coast. Except my transmitter's dead. The crystal cracked."
+},
+"h_kcld": {
+"s": "DAR",
+"t": "Try KCLD Radio, up in Pine Ridge. They'll have a spare in the broadcast room. It's a long drive east, I won't lie to you. Bring it back and you've got the whole Union behind you."
+},
+"h_tank": {
+"s": "DAR",
+"t": "But not tonight. The generator's on its last tank, and those lights are the only thing keeping the dead off my walls."
+},
+"h_bowser": {
+"s": "REY",
+"t": "Bravo had a fuel bowser behind the generator. It was full when I walked off that line."
+},
+"h_truck": {
+"s": "ELI",
+"t": "There's a pickup on Main Street, just past the gate. Give me two minutes and a screwdriver."
+},
+"h_loud": {
+"s": "DAR",
+"t": "Then be fast, and be loud on the way out."
+},
+"h_stay": {
+"s": "JUN",
+"t": "Mia stays with me. Go. And come back, all three of you."
+},
+"f_drive": {
+"s": "ELI",
+"t": "Keep it under sixty in town. Anything over that and you're wearing the windshield."
+},
+"f_lot": {
+"s": "REY",
+"t": "Bravo. Bowser's behind the generator. Kill the lights, they'll see us for a mile."
+},
+"f_pump": {
+"s": "REY",
+"t": "Pump's loud. Company's coming. Make it quick."
+},
+"f_more": {
+"s": "ELI",
+"t": "One more! They're coming over the barricade!"
+},
+"f_go": {
+"s": "ELI",
+"t": "That's all she'll hold. Go, go, go!"
+},
+"f_ram": {
+"s": "REY",
+"t": "Don't slow down. Go through them."
+},
+"f_gate": {
+"s": "REY",
+"t": "Open the gate! Open the gate!"
+},
+"f_back": {
+"s": "DAR",
+"t": "You brought half the county home with you. ...Kill the engine. Everybody quiet. They'll lose interest by midnight. Probably."
+},
+"f_gen": {
+"s": "ELI",
+"t": "Tank's in. She'll run till morning. Probably. Everything's probably today."
+},
+"n_eli": {
+"s": "ELI",
+"t": "Walter would've liked it here. He liked anywhere with a decent toolbox and people who argue."
+},
+"n_rey": {
+"s": "REY",
+"t": "Dara Okoye. Runs the docks. Tough as the pilings."
+},
+"n_rey2": {
+"s": "REY",
+"t": "She'll forgive me or she won't. Either way I'm on her wall tonight."
+},
+"n_jun": {
+"s": "JUN",
+"t": "Mia's asleep in the medical tent. First time since the clinic. I'm not moving her for anything short of the sea coming over the wall."
+},
+"n_teo": {
+"s": "TEO",
+"t": "Teo. Night watch. Sam fixed my radio once, didn't even ask. Anything you need, you come find me."
+},
+"n_find": {
+"s": "ELI",
+"t": "Dara went down the pier. For what it's worth, I think she wants company. Don't tell her I said that."
+},
+"n_dar1": {
+"s": "DAR",
+"t": "My father ran this dock for thirty years. I got the dock, his temper, and his terrible singing voice."
+},
+"n_c_sing": {
+"s": "YOU",
+"t": "Go on, then. Sing something."
+},
+"n_c_tom": {
+"s": "YOU",
+"t": "I am sorry about Tom."
+},
+"n_r_sing": {
+"s": "DAR",
+"t": "The tide comes in, and the tide goes out. ...That's the whole song. He only knew the first line. So do I."
+},
+"n_r_tom": {
+"s": "DAR",
+"t": "He was the good one. He'd have told me to stop standing on a pier feeling sorry for myself. So. Thank you. For her."
+},
+"n_dar2": {
+"s": "DAR",
+"t": "Sam stood right there, where you are standing. Same stubborn jaw."
+},
+"n_siren": {
+"s": "TEO",
+"t": "North wall! They're at the north wall! All of them!"
+},
+"n_all": {
+"s": "DAR",
+"t": "This is it. Everybody on the fence. Everybody."
+},
+"s_thin": {
+"s": "DAR",
+"t": "We're thin. Very thin. Make every shot count."
+},
+"s_gate": {
+"s": "REY",
+"t": "They're coming through the gate! Hold the gap!"
+},
+"s_dark": {
+"s": "DAR",
+"t": "The generator just died and the fence lights with it. The dead love the dark. Get it running!"
+},
+"s_gen": {
+"s": "ELI",
+"t": "Fuel line's knocked loose. Prime it! Hold the bulb till it catches!"
+},
+"s_lit": {
+"s": "ELI",
+"t": "Lights! We've got lights!"
+},
+"s_teo": {
+"s": "TEO",
+"t": "I'm bit. I'm... Dara. Dara, I'm bit."
+},
+"s_teo2": {
+"s": "DAR",
+"t": "I know. I know, Teo. Close your eyes."
+},
+"s_last": {
+"s": "REY",
+"t": "That's the last of them. Check the walls. Count heads."
+},
+"w_cost": {
+"s": "DAR",
+"t": "We lost Teo and old Margaret on the north fence. We held. It cost us. It always costs."
+},
+"w_dar": {
+"s": "DAR",
+"t": "You were Cordon, Luis. You stood on that line while they burned the ferry."
+},
+"w_rey": {
+"s": "REY",
+"t": "Orders, Dara. I stopped taking them."
+},
+"w_dar2": {
+"s": "DAR",
+"t": "...Good. Stay stopped."
+},
+"w_tide": {
+"s": "DAR",
+"t": "Tide is turning. Good sign. Good for something, anyway."
+},
+"w_mia": {
+"s": "MIA",
+"t": "Are you coming back? Teo said everyone comes back. Then he didn't."
+},
+"w_c_yes": {
+"s": "YOU",
+"t": "I'm coming back. Keep the light on for me."
+},
+"w_c_try": {
+"s": "YOU",
+"t": "I'll try, Mia. That's the honest answer."
+},
+"w_bye": {
+"s": "DAR",
+"t": "Morning. The harbor's still here. So am I. You still owe me a proper goodbye, so don't you dare get eaten."
+},
+"w_go": {
+"s": "YOU",
+"t": "Pine Ridge, then. We'll bring your crystal back."
+},
+"w_truth": {
+"s": "DAR",
+"t": "Then the truth has a chance. Go."
 }
 }

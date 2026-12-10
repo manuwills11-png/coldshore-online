@@ -38,8 +38,8 @@ var bark_q: Array = []
 var bark_busy := false
 var held_zombies: Array = []
 var torch_was := 0.0
-const NAMES := {"ELI": "Eli", "REY": "Reyes", "JUN": "June", "SAM": "Sam (voicemail)", "HART": "Col. Hart (radio)", "MIA": "Mia", "TOM": "Tom", "KES": "Lt. Kessler", "SOL": "Soldier", "YOU": "You"}
-const COLORS := {"ELI": "#f2c46b", "REY": "#9fc6e8", "JUN": "#9fe0c4", "SAM": "#d9b3ff", "HART": "#ff9a8a", "MIA": "#ffc2d8", "TOM": "#d8d0c0", "KES": "#ff8a7a", "SOL": "#c8c8c8", "YOU": "#ffffff"}
+const NAMES := {"ELI": "Eli", "REY": "Reyes", "JUN": "June", "SAM": "Sam (voicemail)", "HART": "Col. Hart (radio)", "MIA": "Mia", "TOM": "Tom", "KES": "Lt. Kessler", "SOL": "Soldier", "DAR": "Dara", "GRD": "Union guard", "TEO": "Teo", "YOU": "You"}
+const COLORS := {"ELI": "#f2c46b", "REY": "#9fc6e8", "JUN": "#9fe0c4", "SAM": "#d9b3ff", "HART": "#ff9a8a", "MIA": "#ffc2d8", "TOM": "#d8d0c0", "KES": "#ff8a7a", "SOL": "#c8c8c8", "DAR": "#f0a35e", "GRD": "#b8c8b0", "TEO": "#c9d98f", "YOU": "#ffffff"}
 
 func _ready() -> void:
 	lines = JSON.parse_string(FileAccess.get_file_as_string("res://story/lines.json"))

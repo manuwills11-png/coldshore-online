@@ -203,6 +203,53 @@ for _ in range(70):
 layout['player'] = [-236.0, hsample(-236, 0) + 1.0, 0.0, -math.pi / 2]
 layout['town_h'] = TOWN_H
 
+# ----- the Harbor Union compound (Part Two): a walled yard on the quay where Main Street meets the sea.
+# Added after everything else so the town layout (and every story position in Part One) stays exactly as it was.
+HX0, HX1, HZ0, HZ1, HY = 250.0, 300.0, -14.0, 66.0, 3.0
+dx_out = np.maximum(np.maximum(HX0 - X, 0), np.maximum(X - HX1, 0)); dz_out = np.maximum(np.maximum(HZ0 - Z, 0), np.maximum(Z - HZ1, 0))
+inside_d = np.sqrt(np.where(X < HX1, dx_out, 0) ** 2 + dz_out ** 2)
+m = (1 - smooth(0.0, 18.0, inside_d)) * (X < HX1 + 0.5)
+h = h * (1 - m) + HY * m
+bay = (X >= HX1) & (Z > HZ0 - 12) & (Z < HZ1 + 10)
+h[bay] = np.minimum(h[bay], -2.5 - (X[bay] - HX1) * 0.12)     # deep water off the quay wall, shelving away
+# the lighthouse rock, off the south end
+rock = np.sqrt((X - 322) ** 2 + (Z + 24) ** 2); h = np.where(rock < 11.0, np.maximum(h, 4.0 * (1 - smooth(4.0, 11.0, rock)) - 3.0 * smooth(4.0, 11.0, rock)), h)
+# Main Street's last stretch now runs down into the yard: re-sample its heights
+for r in layout['roads']:
+    if r['name'] == 'Main St':
+        for p_ in r['pts']:
+            if p_[0] > 200: p_[1] = round(hsample(p_[0], p_[2]) + 0.02, 3)
+# drop anything that was placed inside the compound
+def in_yard(x, z, pad=3): return HX0 - pad < x < HX1 + 40 and HZ0 - pad < z < HZ1 + pad
+layout['items'] = [it for it in layout['items'] if not in_yard(it['p'][0], it['p'][2])]
+layout['trees'] = [t for t in layout['trees'] if not in_yard(t[1], t[3], 10)]
+layout['zombies'] = [zz for zz in layout['zombies'] if not in_yard(zz[0], zz[2], 6)]
+def hadd(src, x, z, rot=0.0, coll='box', extra=None):
+    it = {'kind': 'harbor', 'src': src, 'p': [round(x, 2), HY, round(z, 2)], 'r': round(rot, 4), 'c': coll}
+    if extra: it.update(extra)
+    layout['items'].append(it)
+for zz in np.arange(HZ0 + 2.03, HZ1, 4.06):          # west wall, with the gate across Main Street
+    if -6.0 < zz < 14.5: continue
+    hadd('haven:HV_wall_3', HX0, zz, math.pi / 2)
+for xx in np.arange(HX0 + 2.03, HX1, 4.06):          # north and south walls
+    hadd('haven:HV_wall_3', xx, HZ1, 0.0); hadd('haven:HV_wall_3', xx, HZ0, math.pi)
+hadd('haven:HV_gate_3', HX0, 4.2, math.pi / 2, 'none')
+for x_, z_ in [(HX0 + 2, HZ0 + 2), (HX0 + 2, HZ1 - 2), (HX1 - 3, HZ0 + 2), (HX1 - 3, HZ1 - 2), (HX0 + 2, -8.2), (HX0 + 2, 16.6)]:
+    hadd('haven:HV_tower_3', x_, z_, 0.0)
+hadd('haven:HV_garage_3', 270.0, 54.0, 0.0, 'trimesh', {'name': 'union_hall'})
+hadd('haven:HV_garage_3', 290.0, 54.0, 0.0, 'trimesh')
+hadd('haven:HV_firepit', 268.0, 32.0, 0.0, 'none'); hadd('haven:HV_table', 277.0, 30.0, 0.3); hadd('haven:HV_bench', 264.0, 36.5, 0.0); hadd('haven:HV_bench', 271.5, 27.0, 2.6)
+for i, (x_, z_) in enumerate([(257, 42), (257, 34), (257, 26), (262, -6), (268, -7)]): hadd('haven:HV_tent', x_, z_, [1.57, 1.57, 1.57, 0, 0][i])
+hadd('haven:HV_medtent_2', 290.0, -6.0, 0.0); hadd('haven:HV_power_3', 256.0, 58.0, 0.0); hadd('haven:HV_radio_3', 294.0, 34.0, 0.0)
+hadd('haven:HV_board', 278.0, 38.0, 0.0); hadd('haven:HV_greenhouse', 284.0, 20.0, 0.0)
+for x_, z_, r_ in [(282, -9.5, 0), (282, -6.8, 0)]: hadd('kit2:HK_container40', x_, z_, r_)
+hadd('kit2:HK_forklift', 292.0, 24.0, 1.2); hadd('kit2:HK_boxes', 274.0, -10.0, 0.0); hadd('kit2:HK_rack', 296.0, 50.0, 1.57)
+for x_, z_ in [(262, 14), (288, 14), (262, 46), (296, 40)]: hadd('kit3:MK_flood', x_, z_, 0.4, 'box', {'light': True})
+for x_, z_ in [(259, 10), (292, 10), (280, 44)]: hadd('kit2:HK_barrel', x_, z_, 0.0)
+layout['harbor'] = {'yard': [HX0, HZ0, HX1, HZ1, HY], 'piers': [[HX1, 14.0, 44.0], [HX1, 32.0, 36.0], [HX1, 50.0, 30.0]],
+                    'boats': [[322.0, 20.0, 0.2], [329.0, 38.5, -0.15], [317.0, 56.5, 0.4], [340.0, 8.0, 1.2]],
+                    'lighthouse': [322.0, -24.0], 'gate': [HX0, 4.2]}
+
 # ----- control map: autoshader everywhere (grass, rock on slopes), painted road shoulders, town dirt, beach sand
 def enc(base, over=0, blend=0, auto=False):
     return (base << 27) | (over << 22) | (blend << 14) | (1 if auto else 0)
@@ -230,7 +277,9 @@ for x, z, hw, hd, rot in layout['pads']:
     px = X[i0:i1, j0:j1] - x; pz = Z[i0:i1, j0:j1] - z; c, s_ = math.cos(rot), math.sin(rot)
     lx = px * c - pz * s_; lz = px * s_ + pz * c
     sub = mask[i0:i1, j0:j1]; sub[(np.abs(lx) < hw + .5) & (np.abs(lz) < hd + .5)] = 2
-mask[h < 2.5] = 3
+yard = (X > HX0) & (X < HX1) & (Z > HZ0) & (Z < HZ1)
+mask[yard] = 2
+mask[(h < 2.5) & ~yard] = 3
 mask.tofile(os.path.join(OUT, 'mask.bin'))
 h.astype(np.float32).tofile(os.path.join(OUT, 'height.bin'))
 ctrl.tofile(os.path.join(OUT, 'control.bin'))

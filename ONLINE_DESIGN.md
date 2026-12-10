@@ -330,15 +330,24 @@ The Forward+ look uses SDFGI, volumetric fog, SSAO/SSIL, AgX tonemapping, an HDR
 
 Under it: a cutscene/dialogue director, companions who fight and keep stealth, an awareness-based stealth system, time of day, and rain. 48 lines were newly voiced.
 
+**Story, Part Two, "The Harbor":** runs straight on from Part One with no break, same save.
+- The Union gate at night: Dara, Reyes's history with her, Mia reunited with her aunt, Dara told that Tom is dead.
+- A walk-and-talk through the compound: Sam's proof, the cracked lighthouse crystal (spare at KCLD, Pine Ridge), and a generator on its last tank.
+- A fuel run: hotwire a pickup, drive to Checkpoint Bravo, fill jerrycans while the pump draws the dead, drive home through a herd.
+- A quiet hour by the fire with optional talks, then Dara alone on the pier (the slow-burn starts here, and nothing more than that yet).
+- The siege: siren, the dead over the north wall and through the gate, the generator dying mid-fight, Teo bitten.
+- Morning on the pier: Dara and Reyes make peace, Mia asks if you're coming back, and you leave for Pine Ridge.
+
+New for it: the harbor compound in the world (quay wall, piers, boats on the swell, a lighthouse with a sweeping beam), drivable cars on a Jolt raycast-suspension model (hotwiring, chase and hood cameras, ramming, damage), and 73 newly voiced lines (23 of Dara's reused from the web game).
+
 **Not ported yet:**
-- Part Two onward
+- Part Three onward (Pine Ridge)
 - co-op operations
-- driving
+- vehicles in co-op
 - Haven
 - the rest of the county
 - first-person arms
 - inventory
-- saves
 
 ## Weapons and the armory
 

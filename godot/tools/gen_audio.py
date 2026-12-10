@@ -61,4 +61,20 @@ for i in idx: drops[i:i + 300] += rng.standard_normal(300) * np.exp(-np.arange(3
 r += drops
 xf = int(SR * .5); r[:xf] = r[:xf] * np.linspace(0, 1, xf) + r[-xf:] * np.linspace(1, 0, xf); r = r[:-xf]
 save('rain', r)
+# engine: a loop of firing pulses (pitch is shifted in-game by speed)
+tt = t(2.0); f = 46.0
+ph = 2 * np.pi * f * tt
+eng = np.sign(np.sin(ph)) * .3 + np.sin(ph * 2) * .35 + np.sin(ph * .5) * .25 + lp_fast(rng.standard_normal(len(tt)), 12) * .35
+eng = lp_fast(eng, 4)
+xf = int(SR * .2); eng[:xf] = eng[:xf] * np.linspace(0, 1, xf) + eng[-xf:] * np.linspace(1, 0, xf); eng = eng[:-xf]
+save('engine', eng)
+tt = t(1.5); sk = lp_fast(rng.standard_normal(len(tt)), 2) * (1 + .3 * np.sin(2 * np.pi * 13 * tt))
+sk = np.diff(np.concatenate([[0], sk])) * 4 + sk * .3
+xf = int(SR * .1); sk[:xf] = sk[:xf] * np.linspace(0, 1, xf) + sk[-xf:] * np.linspace(1, 0, xf); sk = sk[:-xf]
+save('skid', sk)
 print('ok', sorted(os.listdir(OUT)))
+
+# harbor air-raid siren (Part Two): a slow wailing rise and fall with a little grit, 8 s, loopable-ish
+tt = t(8.0); f = 380 + 260 * (0.5 - 0.5 * np.cos(2 * np.pi * tt / 4.0))
+ph = np.cumsum(2 * np.pi * f / SR); s = np.sign(np.sin(ph)) * .25 + np.sin(ph) * .5 + np.sin(2 * ph) * .15
+save('siren', reverb(lp(s, .25) * np.minimum(tt / .4, 1) * np.minimum((8 - tt) / .4, 1) * .7, .8, .5))

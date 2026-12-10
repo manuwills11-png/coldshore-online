@@ -26,7 +26,7 @@ func build() -> void:
 	mask = FileAccess.get_file_as_bytes("res://terrain/mask.bin")
 	layout = JSON.parse_string(FileAccess.get_file_as_string("res://terrain/layout.json"))
 	static_root = Node3D.new(); static_root.name = "Static"; add_child(static_root)
-	for step in (OS.get_environment("CS_STEPS").split(",") if OS.get_environment("CS_STEPS") != "" else ["_build_terrain", "_build_sea", "_build_roads", "_build_items", "_build_forest", "_build_grass"]):
+	for step in (OS.get_environment("CS_STEPS").split(",") if OS.get_environment("CS_STEPS") != "" else ["_build_terrain", "_build_sea", "_build_roads", "_build_items", "_build_harbor", "_build_forest", "_build_grass"]):
 		var t0 := Time.get_ticks_msec()
 		call(step)
 		print("BUILD ", step, " ", Time.get_ticks_msec() - t0, " ms")
@@ -111,6 +111,12 @@ func _mesh_terrain() -> Node3D:
 	return root
 
 ## ---------- sea
+var harbor: Node3D
+func _build_harbor() -> void:
+	if not layout.has("harbor"): return
+	harbor = Node3D.new(); harbor.set_script(load("res://scripts/harbor.gd")); add_child(harbor)
+	harbor.build(self, layout.harbor)
+
 func _build_sea() -> void:
 	var mi := MeshInstance3D.new(); mi.name = "Sea"
 	var pm := PlaneMesh.new(); pm.size = Vector2(3000, 3000); pm.subdivide_width = 200; pm.subdivide_depth = 200
@@ -243,6 +249,9 @@ func _build_items() -> void:
 				var body := StaticBody3D.new(); body.position = p; body.rotation.y = rot
 				var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
 				bs.size = box.size * Vector3(0.96, 1, 0.96); cs.shape = bs; cs.position = box.get_center()
+				if str(it.src).contains("lamp") or str(it.src).contains("flood"):
+					# poles: collide with the post, not the arm's bounding box out over the road
+					var pole := CylinderShape3D.new(); pole.radius = 0.18; pole.height = box.size.y; cs.shape = pole; cs.position = Vector3(0, box.size.y / 2, 0)
 				body.add_child(cs); body.add_child(node); static_root.add_child(body)
 				obstacles.append([Transform3D(Basis(Vector3.UP, rot), p), AABB(box.position * Vector3(0.96, 1, 0.96), box.size * Vector3(0.96, 1, 0.96))])
 				if it.kind == "car":

@@ -563,12 +563,9 @@ func s_dusk() -> void:
 	D.shot(D.cam_look(P.global_position + Vector3(-6, 3, -6), P.global_position + dir * 30), D.cam_look(P.global_position + Vector3(-8, 5, -8), P.global_position + dir * 40), 8)
 	await D.wait(3.0)
 	await D.fade(1.0, 2.0)
-	await D.card("THE CORDON", "End of Part One · Day Six", 4.0)
-	D.cut_end()
+	await D.card("THE CORDON", "End of Part One · Day Six", 3.5)
 	for who in ["ELI", "REY", "JUN", "MIA"]: game.npcs[who].mode = "follow"
-	await D.fade(0.0, 1.5)
-	game.hud.toast("Part Two is coming. Greywater is yours to explore until then.")
-	next("done")
+	next("gate")
 
 func s_done() -> void:
 	game.set_time(18.6)
