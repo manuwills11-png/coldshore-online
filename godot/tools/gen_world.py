@@ -214,9 +214,10 @@ bay = (X >= HX1) & (Z > HZ0 - 12) & (Z < HZ1 + 10)
 h[bay] = np.minimum(h[bay], -2.5 - (X[bay] - HX1) * 0.12)     # deep water off the quay wall, shelving away
 # the lighthouse rock, off the south end
 rock = np.sqrt((X - 322) ** 2 + (Z + 24) ** 2); h = np.where(rock < 11.0, np.maximum(h, 4.0 * (1 - smooth(4.0, 11.0, rock)) - 3.0 * smooth(4.0, 11.0, rock)), h)
-# Main Street's last stretch now runs down into the yard: re-sample its heights
+# Main Street's last stretch now runs down to the gate: re-sample its heights and stop it at the wall (the yard is a concrete slab)
 for r in layout['roads']:
     if r['name'] == 'Main St':
+        r['pts'] = [p_ for p_ in r['pts'] if p_[0] < HX0 - 1.0]
         for p_ in r['pts']:
             if p_[0] > 200: p_[1] = round(hsample(p_[0], p_[2]) + 0.02, 3)
 # drop anything that was placed inside the compound
@@ -228,26 +229,38 @@ def hadd(src, x, z, rot=0.0, coll='box', extra=None):
     it = {'kind': 'harbor', 'src': src, 'p': [round(x, 2), HY, round(z, 2)], 'r': round(rot, 4), 'c': coll}
     if extra: it.update(extra)
     layout['items'].append(it)
-for zz in np.arange(HZ0 + 2.03, HZ1, 4.06):          # west wall, with the gate across Main Street
-    if -6.0 < zz < 14.5: continue
-    hadd('haven:HV_wall_3', HX0, zz, math.pi / 2)
-for xx in np.arange(HX0 + 2.03, HX1, 4.06):          # north and south walls
-    hadd('haven:HV_wall_3', xx, HZ1, 0.0); hadd('haven:HV_wall_3', xx, HZ0, math.pi)
+# walls: a ring of shipping containers (20 ft, 6.5 m), some stacked two high, with the gate gap across Main Street
+CR = random.Random(11); CC = ['harbor/container:Container', 'harbor/container_red:Container', 'harbor/container_green:Container',
+                              'harbor/container_rust:Container', 'harbor/container_grey:Container']
+def cwall(x0, z0, x1, z1, skip=None):
+    n = int(math.hypot(x1 - x0, z1 - z0) / 6.55 + 0.999); rot = math.atan2(-(z1 - z0), x1 - x0)
+    for i in range(n):
+        t = (i + 0.5) / n; x = x0 + (x1 - x0) * t; z = z0 + (z1 - z0) * t
+        if skip and skip(x, z): continue
+        hadd(CR.choice(CC), x, z, rot + (math.pi if CR.random() < 0.5 else 0))
+        if CR.random() < 0.35:
+            it = {'kind': 'harbor', 'src': CR.choice(CC), 'p': [round(x, 2), HY + 2.06, round(z, 2)], 'r': round(rot + CR.uniform(-0.04, 0.04), 4), 'c': 'box'}
+            layout['items'].append(it)
+cwall(HX0, HZ0, HX0, -6.4)                       # west, south of the gate
+cwall(HX0, 14.8, HX0, HZ1)                        # west, north of the gate
+cwall(HX0, HZ1, HX1 - 0.5, HZ1)                   # north
+cwall(HX0, HZ0, HX1 - 0.5, HZ0)                   # south
 hadd('haven:HV_gate_3', HX0, 4.2, math.pi / 2, 'none')
 for x_, z_ in [(HX0 + 2, HZ0 + 2), (HX0 + 2, HZ1 - 2), (HX1 - 3, HZ0 + 2), (HX1 - 3, HZ1 - 2), (HX0 + 2, -8.2), (HX0 + 2, 16.6)]:
     hadd('haven:HV_tower_3', x_, z_, 0.0)
-hadd('haven:HV_garage_3', 270.0, 54.0, 0.0, 'trimesh', {'name': 'union_hall'})
-hadd('haven:HV_garage_3', 290.0, 54.0, 0.0, 'trimesh')
-hadd('haven:HV_firepit', 268.0, 32.0, 0.0, 'none'); hadd('haven:HV_table', 277.0, 30.0, 0.3); hadd('haven:HV_bench', 264.0, 36.5, 0.0); hadd('haven:HV_bench', 271.5, 27.0, 2.6)
-for i, (x_, z_) in enumerate([(257, 42), (257, 34), (257, 26), (262, -6), (268, -7)]): hadd('haven:HV_tent', x_, z_, [1.57, 1.57, 1.57, 0, 0][i])
-hadd('haven:HV_medtent_2', 290.0, -6.0, 0.0); hadd('haven:HV_power_3', 256.0, 58.0, 0.0); hadd('haven:HV_radio_3', 294.0, 34.0, 0.0)
+hadd('harbor/union_hall:union_hall', 270.0, 54.0, 0.0, 'box', {'name': 'union_hall'})
+hadd('harbor/store_shed:store_shed', 290.0, 54.0, 0.0, 'box')
+hadd('harbor/firepit:firepit', 268.0, 32.0, 0.0, 'none'); hadd('harbor/picnic:picnic', 277.0, 30.0, 0.3); hadd('harbor/picnic:picnic', 280.5, 33.5, 1.2)
+hadd('harbor/bench:bench', 264.0, 36.5, 0.0); hadd('harbor/bench:bench', 271.5, 27.0, 2.6); hadd('harbor/bench:bench', 264.5, 28.0, 0.9)
+for i, (x_, z_) in enumerate([(257, 42), (257, 34), (257, 26), (262, -6), (268, -7)]): hadd('harbor/tent:tent', x_, z_, [1.57, 1.57, 1.57, 0, 0][i])
+hadd('haven:HV_medtent_2', 290.0, -6.0, 0.0); hadd('kit3:MK_gen', 256.0, 58.0, 0.0); hadd('haven:HV_radio_3', 294.0, 34.0, 0.0)
 hadd('haven:HV_board', 278.0, 38.0, 0.0); hadd('haven:HV_greenhouse', 284.0, 20.0, 0.0)
-for x_, z_, r_ in [(282, -9.5, 0), (282, -6.8, 0)]: hadd('kit2:HK_container40', x_, z_, r_)
+for x_, z_, r_ in [(282, -9.5, 0), (282, -6.9, 0)]: hadd(CR.choice(CC), x_, z_, r_)
 hadd('kit2:HK_forklift', 292.0, 24.0, 1.2); hadd('kit2:HK_boxes', 274.0, -10.0, 0.0); hadd('kit2:HK_rack', 296.0, 50.0, 1.57)
 for x_, z_ in [(262, 14), (288, 14), (262, 46), (296, 40)]: hadd('kit3:MK_flood', x_, z_, 0.4, 'box', {'light': True})
 for x_, z_ in [(259, 10), (292, 10), (280, 44)]: hadd('kit2:HK_barrel', x_, z_, 0.0)
 layout['harbor'] = {'yard': [HX0, HZ0, HX1, HZ1, HY], 'piers': [[HX1, 14.0, 44.0], [HX1, 32.0, 36.0], [HX1, 50.0, 30.0]],
-                    'boats': [[322.0, 20.0, 0.2], [329.0, 38.5, -0.15], [317.0, 56.5, 0.4], [340.0, 8.0, 1.2]],
+                    'boats': [[318.0, 23.0, 0.03, 'cruiser'], [346.0, 3.0, 0.25, 'trawler'], [314.0, 41.0, -0.04, 'cruiser'], [345.0, 62.0, -0.3, 'trawler']],
                     'lighthouse': [322.0, -24.0], 'gate': [HX0, 4.2]}
 
 # ----- control map: autoshader everywhere (grass, rock on slopes), painted road shoulders, town dirt, beach sand

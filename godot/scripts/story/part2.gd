@@ -34,20 +34,16 @@ func _build_gate() -> void:
 	# two steel panels that slide along the wall line; closed unless the story opens them
 	gate_panel = Node3D.new(); gate_panel.name = "UnionGate"; game.add_child(gate_panel)
 	gate_panel.global_position = Vector3(GATE.x, 3.0, GATE.z)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.22, 0.24, 0.23); m.metallic = 0.6; m.roughness = 0.55
-	var rust := StandardMaterial3D.new(); rust.albedo_color = Color(0.36, 0.2, 0.1); rust.roughness = 0.9
+	var ps := load("res://assets/models/harbor/gate_panel.glb") as PackedScene
 	for i in 2:
-		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.25, 3.2, 10.4); mi.mesh = bm; mi.material_override = m
-		mi.position = Vector3(0, 1.6, -5.2 + i * 10.4); gate_panel.add_child(mi)
-		for k in 4:   # cross braces and a rusty kick plate so it reads as a gate and not a wall
-			var br := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(0.32, 0.18, 10.2); br.mesh = bb; br.material_override = rust if k == 0 else m
-			br.position = Vector3(0, 0.2 + k * 0.95, 0); mi.add_child(br)
+		var panel := ps.instantiate() as Node3D
+		panel.position = Vector3(0, 0, -5.2 + i * 10.4); gate_panel.add_child(panel)
 	var body := StaticBody3D.new(); gate_body = CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(0.5, 3.4, 20.8)
 	gate_body.shape = bs; gate_body.position = Vector3(0, 1.7, 0); body.add_child(gate_body); gate_panel.add_child(body)
 
 func gate_open(on: bool, instant := false) -> void:
 	var p0 := gate_panel.get_child(0) as Node3D; var p1 := gate_panel.get_child(1) as Node3D
-	var a := Vector3(0, 1.6, -5.2 - (10.0 if on else 0.0)); var b := Vector3(0, 1.6, 5.2 + (10.0 if on else 0.0))
+	var a := Vector3(0, 0, -5.2 - (10.0 if on else 0.0)); var b := Vector3(0, 0, 5.2 + (10.0 if on else 0.0))
 	gate_body.disabled = on
 	if instant:
 		p0.position = a; p1.position = b; return
@@ -58,7 +54,7 @@ func gate_break() -> void:
 	# the dead push one panel off its runner: it leans in and the gap is open
 	var p1 := gate_panel.get_child(1) as Node3D
 	var tw := create_tween(); tw.tween_property(p1, "rotation", Vector3(0, 0, -0.5), 0.6).set_trans(Tween.TRANS_BOUNCE)
-	tw.parallel().tween_property(p1, "position", Vector3(1.2, 0.8, 9.0), 0.6)
+	tw.parallel().tween_property(p1, "position", Vector3(1.4, 0.0, 9.0), 0.6)
 	(gate_body.shape as BoxShape3D).size = Vector3(0.5, 3.4, 10.0); gate_body.position = Vector3(0, 1.7, -5.2)
 	var bang := AudioStreamPlayer3D.new(); bang.stream = load("res://assets/sfx/explosion.wav"); bang.unit_size = 30; bang.volume_db = -6
 	game.add_child(bang); bang.global_position = gate_panel.global_position; bang.play(); bang.finished.connect(bang.queue_free)

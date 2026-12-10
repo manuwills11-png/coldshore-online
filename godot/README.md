@@ -58,6 +58,24 @@ seen); night, dawn, day and dusk lighting; rain; step-climbing for kerbs and sta
 `scripts/story/day6.gd`. 100 lines: 52 reuse the web game's recordings, the rest are voiced with the same Kokoro voices
 (`tools/day6_lines.py`). Run `-- --story --storytest` for an automated run-through of every beat.
 
+## Harbor assets (real models, no blocks)
+
+Everything at the harbor is a real model or real modelled geometry with PBR textures:
+
+| Piece | Source | License |
+|---|---|---|
+| Lighthouse | "LightHouse" by ripunjoyk, BlendSwap #28579 | CC0 |
+| Fishing trawler | "Fishing trawler...?" by Linkridge, BlendSwap #27785 (sci-fi thrusters removed) | **CC-BY 4.0**, credit Linkridge |
+| Sport-fishing cruiser "Miss Limbo" | "Sport Fishing Boat" by asterlil, BlendSwap #20591 (exterior only) | **CC-BY 4.0**, credit asterlil and the parts she credits in her upload |
+| Shipping containers (5 paints) | "Shipping Container" by Neobox, BlendSwap #28632 | CC0 |
+| Pier, quay wall, chain-link gate, fire pit, picnic tables, benches, Union hall, store shed, tents | Modelled in Blender by `tools/blender/harbor_kit.py` | Ours |
+| Wood, concrete, asphalt and painted-metal PBR sets on those | ambientCG Wood065, Concrete025/026, Asphalt014, PaintedMetal002 (packed in the CC0 lighthouse file) | CC0 |
+
+How the downloaded models were made game-ready: `tools/blender/bake_asset.py` strips helpers and interiors, joins, decimates to a
+face budget, and Cycles-bakes the high-poly source onto the low-poly as albedo, normal and roughness (the container's corrugation
+and the boats' panel detail live in the normal maps). Container paints are hue shifts of the blue original that leave the rust
+alone (`tools/recolor_glb.py`). `tools/lookdev.tscn` renders every model in `assets/models/harbor` for review.
+
 ## Co-op (phase 2)
 
 Up to 6 players over the internet through the existing ColdShore server on Render (`wss://coldshore-online.onrender.com/godot`,

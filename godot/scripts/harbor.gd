@@ -33,89 +33,74 @@ func _cyl(parent: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3, ma
 		wb.obstacles.append([Transform3D(Basis(), pos), AABB(Vector3(-sh.radius, -h / 2, -sh.radius), Vector3(sh.radius * 2, h, sh.radius * 2))])
 	return mi
 
+func _model(file: String) -> Node3D:
+	var ps := load("res://assets/models/harbor/%s.glb" % file) as PackedScene
+	var n := ps.instantiate() as Node3D
+	for mi in n.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return n
+
+func _solid(pos: Vector3, size: Vector3, rot := 0.0) -> void:
+	# invisible collision (and a navmesh obstacle) under a visual model
+	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = size
+	cs.shape = bs; body.add_child(cs); body.position = pos; body.rotation.y = rot; add_child(body)
+	wb.obstacles.append([Transform3D(Basis(Vector3.UP, rot), pos), AABB(-size / 2, size)])
+
 func build(builder, h: Dictionary) -> void:
 	wb = builder; name = "Harbor"
-	var concrete := _mat(Color(0.42, 0.42, 0.40)); var wet := _mat(Color(0.22, 0.23, 0.22), 0.6)
-	var wood := _mat(Color(0.33, 0.25, 0.18)); var post := _mat(Color(0.17, 0.14, 0.11))
 	var yard: Array = h.yard
-	var x1: float = yard[2]; var z0: float = yard[1]; var z1: float = yard[3]
-	# quay wall: the yard ends in a vertical concrete face dropping into the bay, with a dark wet band at the waterline
-	_box(self, Vector3(1.6, 10.0, z1 - z0 + 24), Vector3(x1 + 0.2, -2.05, (z0 + z1) / 2), concrete)
-	_box(self, Vector3(1.65, 1.2, z1 - z0 + 24), Vector3(x1 + 0.2, SEA_Y + 0.3, (z0 + z1) / 2), wet, false)
-	for zz in range(int(z0) - 10, int(z1) + 12, 6):            # bollards along the edge
-		_cyl(self, 0.18, 0.22, 0.6, Vector3(x1 - 0.2, 3.3, zz), _mat(Color(0.12, 0.12, 0.13), 0.5, 0.6))
-	# piers: [x start, z centre, length]
+	var x1: float = yard[2]; var z0: float = yard[1]; var z1: float = yard[3]; var hy: float = yard[4]
+	# the yard: a poured concrete slab over the whole compound
+	var slab := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(x1 - float(yard[0]) + 0.4, z1 - z0 + 0.4); slab.mesh = pm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = load("res://assets/tex/yard_concrete_alb.jpg"); sm.normal_enabled = true; sm.normal_texture = load("res://assets/tex/yard_concrete_nrm.jpg")
+	sm.roughness = 0.95; sm.albedo_color = Color(0.62, 0.62, 0.6); sm.uv1_scale = Vector3(pm.size.x / 4.0, pm.size.y / 4.0, 1); sm.normal_scale = 0.6
+	slab.material_override = sm; slab.position = Vector3((x1 + float(yard[0])) / 2, hy + 0.025, (z0 + z1) / 2); add_child(slab)
+	# quay wall: 6 m modules of capped concrete, mossy and tide-stained below, bollards on the cap, a ladder and tyre fenders every fourth
+	var zz := z0 - 12.0; var k := 0
+	while zz < z1 + 10.0:
+		var q := _model("quay_ladder" if k % 4 == 2 else "quay_seg"); q.position = Vector3(x1 + 0.1, hy, zz + 3.0); add_child(q)
+		zz += 6.0; k += 1
+	_solid(Vector3(x1 - 0.45, hy - 5.0, (z0 + z1) / 2), Vector3(1.2, 10.0, z1 - z0 + 24.0))
+	# piers: 4 m timber modules from the quay out over the water, the last with the ladder, cleats and the lamp
 	for p in h.piers:
 		var px: float = p[0]; var pz: float = p[1]; var ln: float = p[2]
-		_box(self, Vector3(ln, 0.3, 3.6), Vector3(px + ln / 2, DECK_Y - 0.15, pz), wood)
-		for i in range(int(ln / 0.9)):                       # plank seams so it reads as boards up close
-			_box(self, Vector3(0.05, 0.02, 3.6), Vector3(px + 0.45 + i * 0.9, DECK_Y + 0.005, pz), post, false)
-		var xx := px + 2.0
-		while xx < px + ln:
-			for s in [-1.75, 1.75]:
-				_cyl(self, 0.16, 0.18, 8.0, Vector3(xx, DECK_Y - 4.0, pz + s), post, true)
-			xx += 4.0
-		for s in [-1.85, 1.85]:                              # low rope rails on the outer half
-			_box(self, Vector3(ln * 0.5, 0.06, 0.06), Vector3(px + ln * 0.75, DECK_Y + 0.9, pz + s), post, false)
-	# boats: [x, z, yaw] — small fishing boats and a skiff, each riding its own swell
-	var hull_cols := [Color(0.62, 0.12, 0.10), Color(0.12, 0.25, 0.42), Color(0.85, 0.85, 0.80), Color(0.2, 0.35, 0.25)]
+		var n := int(ln / 4.0)
+		for i in n:
+			var seg := _model("pier_end" if i == n - 1 else "pier_seg"); seg.position = Vector3(px + i * 4.0, DECK_Y, pz)
+			seg.rotation.y = 0.0 if i % 2 == 0 else 0.0; add_child(seg)
+		_solid(Vector3(px + n * 2.0, DECK_Y - 0.15, pz), Vector3(n * 4.0, 0.3, 3.6))
+		var lamp := OmniLight3D.new(); lamp.light_color = Color(1, 0.8, 0.55); lamp.light_energy = 1.6; lamp.omni_range = 9
+		lamp.position = Vector3(px + n * 4.0 + 0.2, DECK_Y + 3.8, pz - 1.5); lamp.add_to_group("street_lights"); add_child(lamp)
+	# boats: real models (a working trawler and a sport-fishing cruiser), each riding its own swell
+	var kinds := ["trawler", "cruiser", "trawler", "cruiser"]
+	var draft := {"trawler": 1.15, "cruiser": 1.5}
 	for i in h.boats.size():
-		var b: Array = h.boats[i]
-		var boat := Node3D.new(); boat.position = Vector3(b[0], SEA_Y, b[1]); boat.rotation.y = b[2]; add_child(boat)
-		var big: bool = i != 3
-		var L: float = 9.0 if big else 5.0; var W: float = 3.0 if big else 1.8
-		_hull(boat, L, W, 1.3 if big else 0.8, _mat(hull_cols[i % 4], 0.7))
-		_box(boat, Vector3(L * 0.86, 0.08, W * 0.8), Vector3(0, 0.95 if big else 0.5, 0), wood, false)
-		if big:
-			_box(boat, Vector3(2.4, 1.8, 2.2), Vector3(-0.8, 1.9, 0), _mat(Color(0.88, 0.88, 0.84)), false)
-			_box(boat, Vector3(2.45, 0.6, 2.25), Vector3(-0.8, 2.3, 0), _mat(Color(0.12, 0.16, 0.2), 0.2, 0.3), false)
-			_cyl(boat, 0.06, 0.08, 4.0, Vector3(-0.8, 4.4, 0), post)
-			_box(boat, Vector3(1.6, 0.06, 0.06), Vector3(-0.8, 5.6, 0), post, false)
-		# solid deck so you can step aboard from the pier (doesn't bob with the visual hull, which is fine at this amplitude)
-		var deck := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(L * 0.9, 1.0, W * 0.9)
-		cs.shape = bs; deck.add_child(cs); deck.position = boat.position + Vector3(0, (0.95 if big else 0.5) - 0.5, 0); deck.rotation.y = b[2]; add_child(deck)
+		var b: Array = h.boats[i]; var kind: String = b[3] if b.size() > 3 else kinds[i % kinds.size()]
+		var boat := _model(kind)
+		boat.position = Vector3(b[0], SEA_Y - draft[kind], b[1]); boat.rotation.y = float(b[2]) + PI / 2; add_child(boat)
+		var deck := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
+		bs.size = Vector3(4.0 if kind == "cruiser" else 3.6, 1.0, 13.0 if kind == "cruiser" else 10.0)
+		cs.shape = bs; deck.add_child(cs); deck.position = Vector3(b[0], SEA_Y + 0.6, b[1]); deck.rotation.y = boat.rotation.y; add_child(deck)
 		boats.append([boat, boat.transform, float(i) * 1.7])
 	_lighthouse(Vector2(h.lighthouse[0], h.lighthouse[1]))
 
-func _hull(parent: Node3D, L: float, W: float, H: float, mat: Material) -> void:
-	# a simple boat hull: flat transom at +z of the local length axis (x), pointed bow at -x, tapering keel
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top: Array = [Vector3(-L / 2, H, 0), Vector3(-L * 0.25, H, -W / 2), Vector3(L / 2, H, -W / 2), Vector3(L / 2, H, W / 2), Vector3(-L * 0.25, H, W / 2)]
-	var bot: Array = [Vector3(-L / 2 + 0.6, -0.3, 0), Vector3(-L * 0.2, -0.5, -W * 0.25), Vector3(L / 2, -0.3, -W * 0.3), Vector3(L / 2, -0.3, W * 0.3), Vector3(-L * 0.2, -0.5, W * 0.25)]
-	for i in 5:
-		var j := (i + 1) % 5
-		st.add_vertex(top[i]); st.add_vertex(top[j]); st.add_vertex(bot[j])
-		st.add_vertex(top[i]); st.add_vertex(bot[j]); st.add_vertex(bot[i])
-	for i in range(1, 4):                                    # bottom
-		st.add_vertex(bot[0]); st.add_vertex(bot[i + 1]); st.add_vertex(bot[i])
-	st.generate_normals()
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat
-	(mat as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
-	parent.add_child(mi)
-
 func _lighthouse(at: Vector2) -> void:
 	var base_y: float = wb.height_at(at.x, at.y)
-	var lh := Node3D.new(); lh.name = "Lighthouse"; lh.position = Vector3(at.x, base_y, at.y); add_child(lh)
-	var white := _mat(Color(0.9, 0.9, 0.86)); var red := _mat(Color(0.6, 0.1, 0.08))
-	_cyl(lh, 2.6, 3.4, 2.0, Vector3(0, 0.6, 0), _mat(Color(0.35, 0.35, 0.33)), true)
-	for i in 4:                                              # banded tower
-		_cyl(lh, 2.6 - (i + 1) * 0.25, 2.6 - i * 0.25, 4.0, Vector3(0, 3.6 + i * 4.0, 0), white if i % 2 == 0 else red, i == 0)
-	_cyl(lh, 2.2, 2.2, 0.25, Vector3(0, 17.7, 0), _mat(Color(0.1, 0.1, 0.1), 0.5, 0.7))
-	var glass := _mat(Color(1.0, 0.92, 0.6), 0.1); glass.emission_enabled = true; glass.emission = Color(1.0, 0.85, 0.5); glass.emission_energy_multiplier = 2.5
-	_cyl(lh, 1.3, 1.3, 2.0, Vector3(0, 18.8, 0), glass)
-	_cyl(lh, 0.2, 1.6, 1.2, Vector3(0, 20.4, 0), red)
-	beam = Node3D.new(); beam.position = Vector3(0, 18.8, 0); lh.add_child(beam)
+	var lh := Node3D.new(); lh.name = "Lighthouse"; lh.position = Vector3(at.x, base_y - 0.3, at.y); add_child(lh)
+	lh.add_child(_model("lighthouse"))
+	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := CylinderShape3D.new(); sh.radius = 2.3; sh.height = 20.0
+	cs.shape = sh; cs.position.y = 10.0; body.add_child(cs); lh.add_child(body)
+	beam = Node3D.new(); beam.position = Vector3(0, 21.6, 0); lh.add_child(beam)
 	for s in [0.0, PI]:
 		var sp := SpotLight3D.new(); sp.rotation.y = s; sp.spot_range = 260; sp.spot_angle = 7; sp.light_energy = 14
 		sp.light_color = Color(1.0, 0.9, 0.7); sp.shadow_enabled = false; sp.spot_attenuation = 0.6; beam.add_child(sp)
-		# a soft visible cone so the sweep reads at night even without volumetric fog
-		var cone := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.6; cm.bottom_radius = 9.0; cm.height = 90; cm.radial_segments = 16
+		var cone := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.5; cm.bottom_radius = 9.0; cm.height = 90; cm.radial_segments = 16
 		cone.mesh = cm; cone.rotation = Vector3(-PI / 2, s, 0); cone.position = Vector3(0, 0, -45).rotated(Vector3.UP, s)
 		var cmat := StandardMaterial3D.new(); cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		cmat.albedo_color = Color(1.0, 0.92, 0.7, 0.016); cmat.cull_mode = BaseMaterial3D.CULL_DISABLED; cmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		cone.material_override = cmat; cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.add_child(cone)
 	beam.visible = beam_on
-	var keep := OmniLight3D.new(); keep.light_color = Color(1, 0.85, 0.55); keep.light_energy = 3; keep.omni_range = 14; keep.position = Vector3(0, 18.8, 0); lh.add_child(keep)
+	var keep := OmniLight3D.new(); keep.light_color = Color(1, 0.85, 0.55); keep.light_energy = 3; keep.omni_range = 14; keep.position = Vector3(0, 21.6, 0); lh.add_child(keep)
 
 ## The story can kill the light (the crystal is dead) or bring it back.
 func set_beam(on: bool) -> void:
