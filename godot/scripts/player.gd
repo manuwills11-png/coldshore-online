@@ -27,6 +27,12 @@ var revive_t := 0.0       # how long you've been holding E on a downed teammate
 var revive_target: Node3D
 var respawn_t := 0.0
 var id := 0
+var frozen := false        # story: no control during cutscenes and notes
+var vis_mult := 1.0        # how easily the dead see you (crouching, sprinting, torch at night)
+var noise_r := 6.0         # footsteps carry this far
+var has_torch := true
+var owned := [true, true, true]
+var limp := 0.0            # story: hurt from the crash
 var kills := 0
 var headshots := 0
 
@@ -130,7 +136,7 @@ func _gun_mesh(g: Gun) -> Node3D:
 	return holder
 
 func _equip(i: int) -> void:
-	if i < 0 or i >= guns.size(): return
+	if i < 0 or i >= guns.size() or not owned[i]: return
 	for g in guns: g.node.visible = false
 	gi = i; guns[gi].node.visible = true; reloading = 0.0; cool = 0.35
 	kick = -0.25         # draw: comes up from below
@@ -139,7 +145,7 @@ func _equip(i: int) -> void:
 func gun() -> Gun: return guns[gi]
 
 func _unhandled_input(e: InputEvent) -> void:
-	if dead or down: return
+	if dead or down or frozen: return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := MOUSE_SENS * lerpf(1.0, 0.6, ads)
 		rotate_y(-e.relative.x * sens)
@@ -153,12 +159,17 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_2: _equip(1)
 			KEY_3: _equip(2)
 			KEY_R: _reload()
-			KEY_F: torch.light_energy = 0.0 if torch.light_energy > 0 else 3.5
+			KEY_F: if has_torch: torch.light_energy = 0.0 if torch.light_energy > 0 else 3.5
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP: _equip((gi + 1) % guns.size())
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _equip((gi + guns.size() - 1) % guns.size())
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP: _cycle(1)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _cycle(-1)
 		elif e.button_index == MOUSE_BUTTON_LEFT and not gun().auto: _try_fire()
+
+func _cycle(d: int) -> void:
+	for k in range(1, guns.size()):
+		var j := (gi + d * k + guns.size() * 4) % guns.size()
+		if owned[j]: _equip(j); return
 
 func _reload() -> void:
 	var g := gun()
@@ -182,6 +193,10 @@ func _physics_process(dt: float) -> void:
 		velocity.y -= gravity * dt; move_and_slide()
 		head.position.y = lerpf(head.position.y, 0.35, dt * 3); head.rotation.z = lerpf(head.rotation.z, 0.9, dt * 3)
 		return
+	if frozen:
+		velocity.x = 0; velocity.z = 0
+		if not is_on_floor(): velocity.y -= gravity * dt
+		move_and_slide(); return
 	var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	var k := Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
 	if k != Vector2.ZERO: input = k.normalized()
@@ -189,7 +204,14 @@ func _physics_process(dt: float) -> void:
 	var crouching := Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C)
 	crouch = move_toward(crouch, 1.0 if crouching else 0.0, dt * 6)
 	var hurt := clampf((45.0 - health) / 45.0, 0, 1)
-	var speed := (SPRINT if want_sprint else WALK) * lerpf(1.0, 0.55, crouch) * lerpf(1.0, 0.6, ads) * lerpf(1.0, 0.72, hurt)
+	var speed := (SPRINT if want_sprint else WALK) * lerpf(1.0, 0.55, crouch) * lerpf(1.0, 0.6, ads) * lerpf(1.0, 0.72, hurt) * (1.0 - limp * 0.45)
+	limp = maxf(limp - dt / 240.0, 0.0)
+	# stealth: how visible and how loud you are right now
+	var moving := input != Vector2.ZERO
+	vis_mult = lerpf(1.0, 0.42, crouch) * (1.25 if want_sprint and moving else 1.0)
+	var g_ = get_node_or_null("/root/Game")
+	if g_ and g_.night: vis_mult *= 1.45 if torch.light_energy > 0 else 0.6
+	noise_r = 0.0 if not moving else (15.0 if want_sprint else lerpf(5.5, 1.2, crouch))
 	stamina = clampf(stamina + (-0.22 if want_sprint and input != Vector2.ZERO else 0.16) * dt, 0, 1)
 	var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
 	var a := ACCEL if is_on_floor() else AIR_ACCEL
@@ -202,7 +224,9 @@ func _physics_process(dt: float) -> void:
 	if not is_on_floor(): velocity.y -= gravity * dt
 	elif Input.is_key_pressed(KEY_SPACE) and crouch < 0.5 and stamina > 0.1:
 		velocity.y = JUMP; stamina -= 0.1
+	var pre := global_position
 	move_and_slide()
+	_step_up(pre, dir * speed, dt)
 	# push Jolt props we walk into
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
@@ -211,6 +235,18 @@ func _physics_process(dt: float) -> void:
 	head.position.y = lerpf(1.64, 1.05, crouch)
 	_view(dt, input != Vector2.ZERO and is_on_floor(), want_sprint and input != Vector2.ZERO)
 	_weapon(dt)
+
+func _step_up(pre: Vector3, want: Vector3, dt: float) -> void:
+	## climb kerbs, porch steps and stairs up to 0.45 m without a ramp
+	if not is_on_floor() or want.length() < 0.3 or not is_on_wall(): return
+	var moved := Vector2(global_position.x - pre.x, global_position.z - pre.z).length()
+	if moved > want.length() * dt * 0.6: return
+	var fwd := Vector3(want.x, 0, want.z).normalized() * 0.18
+	var up := Vector3.UP * 0.45
+	if test_move(global_transform, up): return
+	if test_move(global_transform.translated(up), fwd): return
+	global_position += up + fwd
+	apply_floor_snap()
 
 func _view(dt: float, moving: bool, sprinting: bool) -> void:
 	var hv := Vector2(velocity.x, velocity.z).length()
@@ -267,7 +303,7 @@ func _weapon(dt: float) -> void:
 		if reloading <= 0:
 			var need := g.mag - g.ammo; var take := mini(need, g.reserve); g.ammo += take; g.reserve -= take; hud_changed.emit()
 		return
-	if g.auto and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: _try_fire()
+	if g.auto and not frozen and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: _try_fire()
 
 func _try_fire() -> void:
 	var g := gun()

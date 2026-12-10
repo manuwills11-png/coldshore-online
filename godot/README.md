@@ -34,6 +34,30 @@ explosions (160 m); stagger when hit; 4x damage to the head; sleep beyond 140 m 
 Guns: hitscan with spread that opens when moving or jumping, recoil that recovers, aim-down-sights, reloads, muzzle flash light,
 tracers, impact dust/sparks, bullet-hole and blood decals.
 
+## Story (phase 3): The Cordon, Part One, "Day Six"
+
+Pick **STORY · New game** on the title screen. It's one continuous stretch with no levels: the game autosaves at checkpoints
+and dying puts you back at the last one (**Continue** resumes there).
+
+1. **The drive.** Night, rain, Hart's quarantine broadcast and Sam's voicemail; a woman waving in the road turns; you hit a tree.
+2. **The wreck.** Hurt and limping; a pistol with four rounds and a torch in the glovebox; the woman comes for you.
+3. **Hollow Road.** Sneak through yards toward an SOS light: crouch (Ctrl) and keep the torch off near the dead.
+4. **Eli.** A scared kid on his porch; his grandfather turned inside. You decide who does what has to be done (off-screen).
+5. **Dawn.** Into Greywater with Eli: optional talk (E), a note, scarce ammo, a pack feeding at the crossroads.
+6. **Checkpoint Bravo.** A lieutenant orders a father and his nine-year-old daughter shot; Sgt. Reyes refuses, then shoots him
+   when he raises his pistol at the girl. Hold the checkpoint for a minute with Reyes; he gives you the shotgun.
+7. **Greywater Clinic.** Dark, rain outside, the dead inside. June upstairs with Tom, who was bitten at the checkpoint, and Mia.
+   Sam's badge, note and tape. Tom asks you to take Mia to her aunt Dara at the harbor; Mia says goodbye.
+8. **Dusk.** Eli, Reyes, June and Mia with you on the harbor road. End of Part One.
+
+Under it: a director for letterboxed cutscenes with camera shots, voiced lines with subtitles (radio and phone filters), choices
+on 1-3, title cards and notes (`scripts/story/director.gd`); story characters who follow, keep quiet while you sneak, fight
+when a fight starts, go down and wait to be picked up, and (June) patch you up (`scripts/story/npc.gd`); stealth with an
+awareness ring (the dead notice you gradually, crouching and darkness hide you, sprinting is heard, a lit torch at night is
+seen); night, dawn, day and dusk lighting; rain; step-climbing for kerbs and stairs. The chapter itself is
+`scripts/story/day6.gd`. 100 lines: 52 reuse the web game's recordings, the rest are voiced with the same Kokoro voices
+(`tools/day6_lines.py`). Run `-- --story --storytest` for an automated run-through of every beat.
+
 ## Co-op (phase 2)
 
 Up to 6 players over the internet through the existing ColdShore server on Render (`wss://coldshore-online.onrender.com/godot`,

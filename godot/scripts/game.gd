@@ -29,6 +29,24 @@ var zs_t := 0.0
 var revive_hold := 0.0
 var spawn_at := Vector3.ZERO
 var menu: Control
+# ---- story mode
+var story := false
+var story_continue := false
+var background := "mechanic"
+var director: Node
+var chapter: Node
+var npcs := {}                # "ELI" -> story character
+var combat := false           # any of the dead actively hunting near you
+var night := false
+var sight_mult := 1.0
+var tick_hooks: Array = []    # callables run every frame (scripted motion)
+var interacts: Array = []     # {pos, text, cb, once}
+var talk_lines := {}          # who -> [line ids] for optional conversations (E on them)
+var talk_i := {}
+var rain: GPUParticles3D
+var rain_snd: AudioStreamPlayer
+var dark_inside := false
+var e_was := false
 
 func _ready() -> void:
 	name = "Game"
@@ -41,6 +59,8 @@ func _ready() -> void:
 		elif a.begins_with("--name="): Net.my_name = a.substr(7)
 	_environment()
 	var mcl := CanvasLayer.new(); add_child(mcl)
+	if "--story" in args: mode = "story"
+	if "--story-continue" in args or Net.get_meta("boot", "") == "continue": mode = "story"; story_continue = true; Net.set_meta("boot", "")
 	if net_test.begins_with("host"): mode = "host"
 	elif net_test.begins_with("join"):
 		mode = "join"
@@ -53,6 +73,11 @@ func _ready() -> void:
 			get_viewport().get_texture().get_image().save_jpg("user://shot_menu.jpg", 0.9); get_tree().quit(); return
 		var choice: Array = await menu.chosen
 		mode = choice[0]; code = choice[1]
+	if mode.begins_with("story"):
+		story = true
+		if mode == "story-continue": story_continue = true
+		if menu: background = menu.background()
+		mode = "solo"
 	while mode != "solo":
 		Net.start("create" if mode == "host" else "join:" + code)
 		var ok := await _wait_room()
@@ -73,6 +98,8 @@ func _ready() -> void:
 	_net_setup()
 	loading.queue_free()
 	started = true
+	if story: _start_story()
+	if "--storytest" in OS.get_cmdline_user_args(): _run_story_test()
 	if auto_test != "": _run_auto_test()
 	if net_test != "": _run_net_test()
 
@@ -136,7 +163,7 @@ func _spawn() -> void:
 	player.died.connect(_on_died)
 	var rng := RandomNumberGenerator.new(); rng.seed = 404       # same seed on every machine: same zombies, same runners
 	var zi := 0
-	for z in L.zombies:
+	for z in ([] if story else L.zombies):
 		var zb := CharacterBody3D.new(); zb.set_script(ZOMBIE)
 		zb.setup(z[3], Vector3(z[0], world.height_at(z[0], z[2]) + 0.05, z[2]), player, rng.randf() < 0.22, zi)
 		zb.rotation.y = rng.randf() * TAU
@@ -151,6 +178,142 @@ func _spawn() -> void:
 	var cl := CanvasLayer.new(); cl.add_child(hud); add_child(cl)
 	player.hud_changed.connect(hud.refresh); hud.refresh()
 
+## ---------- story mode
+func _start_story() -> void:
+	if OS.get_environment("CS_SHOTSTEP") != "":
+		# screenshot runs: start at a given beat (with the party it would have by then)
+		var st := OS.get_environment("CS_SHOTSTEP")
+		var party := {"drive": [], "wreck": [], "hollow": [], "eli": [], "dawn": ["ELI"], "bravo": ["ELI"], "hold": ["ELI"], "clinic": ["ELI", "REY"], "goodbye": ["ELI", "REY"], "dusk": ["ELI", "REY", "JUN", "MIA"]}
+		FileAccess.open("user://story_day6.json", FileAccess.WRITE).store_string(JSON.stringify({"step": st, "flags": {}, "bg": "mechanic", "look": "PM1", "party": party.get(st, []),
+			"player": {"hp": 100, "owned": [true, false, st in ["clinic", "goodbye", "dusk"]], "ammo": [[12, 16], [0, 0], [6, 12]], "torch": true}}))
+		story_continue = true
+	director = Node.new(); director.name = "Director"; director.set_script(load("res://scripts/story/director.gd")); director.game = self; add_child(director)
+	director.look = Net.my_look
+	chapter = Node.new(); chapter.name = "Day6"; chapter.set_script(load("res://scripts/story/day6.gd")); add_child(chapter)
+	hud.objective_mode = true
+	chapter.start(story_continue)
+
+func spawn_zombie(kind: String, pos: Vector3, run := false) -> Node:
+	var zb := CharacterBody3D.new(); zb.set_script(ZOMBIE)
+	zb.setup(kind, pos + Vector3.UP * 0.05, player, run, zombies.size())
+	add_child(zb); zombies.append(zb); total_z += 1
+	return zb
+
+func alive_near(p: Vector3, r: float, hunting_only := true) -> int:
+	var n := 0
+	for z in zombies:
+		if is_instance_valid(z) and z.state != z.S.DEAD and z.global_position.distance_to(p) < r:
+			if not hunting_only or z.state in [z.S.CHASE, z.S.ATTACK, z.S.ALERT, z.S.STAGGER]: n += 1
+	return n
+
+func add_interact(pos: Vector3, text: String, cb: Callable, once := true) -> void:
+	interacts.append({"pos": pos, "text": text, "cb": cb, "once": once})
+
+func add_pickup(pos: Vector3, text: String, cb: Callable) -> void:
+	# a small glowing item on the ground or a car roof
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.22, 0.12, 0.16); mi.mesh = bm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.6, 0.5, 0.3); m.emission_enabled = true; m.emission = Color(1, 0.8, 0.4); m.emission_energy_multiplier = 0.6
+	mi.material_override = m; add_child(mi); mi.global_position = pos
+	var it := {"pos": pos, "text": text, "once": true, "node": mi}
+	it.cb = func(): cb.call(); mi.queue_free()
+	interacts.append(it)
+
+func set_time(hour: float) -> void:
+	## sun or moon, sky brightness, fog colour, and whether the dead see further (day) or less far (night)
+	night = hour < 5.6 or hour > 19.6
+	var day_k := clampf(sin((hour - 6.0) / 12.0 * PI), 0.0, 1.0)
+	var low := 1.0 - day_k
+	sun.rotation_degrees = Vector3(-lerpf(8.0, 52.0, day_k), -35.0 + (hour - 12.0) * 6.0, 0)
+	if night:
+		# moonlit and readable, the way good night levels are: cold blue key light, shapes visible, detail lost
+		sun.light_color = Color(0.6, 0.7, 1.0); sun.light_energy = 0.32; sun.rotation_degrees = Vector3(-42, 25, 0)
+		env.sky.sky_material.energy_multiplier = 0.14; env.ambient_light_energy = 0.4; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.32, 0.38, 0.55)
+		env.fog_light_color = Color(0.09, 0.11, 0.15); env.volumetric_fog_density = 0.018; env.volumetric_fog_albedo = Color(0.35, 0.38, 0.45)
+		env.tonemap_exposure = 1.5
+	else:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		var warm := clampf(low * 1.4, 0, 1)
+		sun.light_color = Color(1.0, 0.92, 0.82).lerp(Color(1.0, 0.62, 0.38), warm); sun.light_energy = lerpf(0.45, 1.25, day_k)
+		env.sky.sky_material.energy_multiplier = lerpf(0.25, 0.85, day_k); env.ambient_light_energy = lerpf(0.35, 0.8, day_k)
+		env.fog_light_color = Color(0.56, 0.6, 0.63).lerp(Color(0.62, 0.48, 0.4), warm); env.volumetric_fog_density = lerpf(0.02, 0.012, day_k)
+		env.volumetric_fog_albedo = Color(0.72, 0.74, 0.76); env.tonemap_exposure = 1.0
+	sight_mult = 0.6 if night else 1.0
+	for l in get_tree().get_nodes_in_group("street_lights"): l.visible = night or hour > 18.0
+
+func set_rain(on: bool) -> void:
+	if on and rain == null:
+		rain = GPUParticles3D.new(); rain.amount = 6000; rain.lifetime = 1.1; rain.visibility_aabb = AABB(Vector3(-30, -30, -30), Vector3(60, 60, 60))
+		var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(22, 0.5, 22)
+		pm.direction = Vector3(0.12, -1, 0.05); pm.spread = 2.0; pm.initial_velocity_min = 16; pm.initial_velocity_max = 20; pm.gravity = Vector3(0, -9.8, 0)
+		rain.process_material = pm
+		var q := QuadMesh.new(); q.size = Vector2(0.012, 0.5)
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(0.75, 0.8, 0.88, 0.32)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = m; rain.draw_pass_1 = q
+		rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rain)
+		rain_snd = AudioStreamPlayer.new(); rain_snd.stream = load("res://assets/sfx/rain.wav"); rain_snd.volume_db = -9; add_child(rain_snd)
+		(rain_snd.stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD; (rain_snd.stream as AudioStreamWAV).loop_end = (rain_snd.stream as AudioStreamWAV).data.size() / 2
+		rain_snd.play()
+	if rain: rain.emitting = on and not dark_inside; rain_snd.playing = on
+	env.ssr_enabled = on        # wet streets reflect
+
+func indoor_dark(on: bool) -> void:
+	## inside the clinic: the sky light is shut out so only torches and lamps light the rooms
+	dark_inside = on
+	env.ambient_light_energy = 0.1 if on else (0.4 if night else 0.6)
+	sun.light_energy = 0.15 if on else sun.light_energy
+	if rain: rain.emitting = not on and rain_snd.playing
+	if on and player.has_torch: player.torch.light_energy = 3.5
+
+## the Hartwell house stands in for Greywater Clinic; spots measured by tools/scan_vic (ground floor ~8.6-8.9 m, upstairs 11.2 m,
+## porch on the south side at x 36-38, stairs at x 37.5 climbing from z -33 to z -37)
+const CLINIC_SPOTS := [[27.5, 8.7, -30.0], [31.0, 8.7, -29.5], [40.5, 8.7, -42.0], [42.0, 8.7, -43.0], [41.5, 9.0, -35.0], [40.0, 9.0, -33.0], [40.5, 11.35, -38.5], [42.0, 11.35, -42.0]]
+const CLINIC_UP := [29.5, 11.3, -32.0]       # the bay-window bedroom (tools/look_vic renders it)
+const CLINIC_ROOM := {"player": [30.3, 11.3, -31.0], "june": [29.6, 11.3, -33.5], "tom": [27.7, 11.3, -32.1], "mia": [28.5, 11.3, -33.2]}
+func clinic_spots() -> Array:
+	return CLINIC_SPOTS.map(func(p): return Vector3(p[0], p[1], p[2]))
+func clinic_upstairs() -> Vector3:
+	return Vector3(CLINIC_UP[0], CLINIC_UP[1], CLINIC_UP[2])
+func clinic_room() -> Dictionary:
+	return {"player": _v(CLINIC_ROOM.player), "june": _v(CLINIC_ROOM.june), "tom": _v(CLINIC_ROOM.tom), "mia": _v(CLINIC_ROOM.mia)}
+func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+
+func _story_tick(dt: float) -> void:
+	for h in tick_hooks.duplicate(): h.call(dt)
+	# a fight is on when any of the dead nearby are hunting someone
+	var c := false
+	for z in zombies:
+		if is_instance_valid(z) and z.state in [z.S.CHASE, z.S.ATTACK] and z.global_position.distance_to(player.global_position) < 50.0: c = true; break
+	combat = c
+	if rain: rain.global_position = player.global_position + Vector3.UP * 12.0
+	# E: interactables, then companions to talk to
+	var e_now := Input.is_key_pressed(KEY_E)
+	var prompt := ""
+	var best = null; var bd := 2.4
+	for it in interacts:
+		var d: float = player.global_position.distance_to(it.pos)
+		if d < bd: bd = d; best = it
+	if best:
+		prompt = "E   " + best.text
+		if e_now and not e_was and not player.frozen:
+			if best.once: interacts.erase(best)
+			best.cb.call()
+	elif not combat:
+		for who in talk_lines:
+			if npcs.has(who) and npcs[who].global_position.distance_to(player.global_position) < 2.6 and talk_lines[who].size() > 0:
+				prompt = "E   Talk to %s" % director.NAMES.get(who, who)
+				if e_now and not e_was and not player.frozen:
+					var i: int = talk_i.get(who, 0)
+					if i < talk_lines[who].size():
+						director.bark(talk_lines[who][i]); talk_i[who] = i + 1
+						if i + 1 >= talk_lines[who].size(): talk_lines[who] = []
+				break
+	for n in npcs.values():
+		if n.down and n.global_position.distance_to(player.global_position) < 2.4: prompt = "Hold E   Help %s up" % director.NAMES.get(n.who, n.who)
+	hud.prompt = prompt
+	e_was = e_now
+
 func noise(pos: Vector3, loud: float) -> void:
 	for z in zombies:
 		if is_instance_valid(z) and z.global_position.distance_to(pos) < loud: z.hear(pos, loud)
@@ -158,6 +321,7 @@ func noise(pos: Vector3, loud: float) -> void:
 func _process(dt: float) -> void:
 	if not started: return
 	_net_tick(dt)
+	if story and director: _story_tick(dt)
 	# Wake a slice of sleeping zombies each frame when any player gets near them (the host does this for everyone).
 	var n := zombies.size()
 	if n == 0 or not Net.is_host(): pass
@@ -177,8 +341,10 @@ func _process(dt: float) -> void:
 			revive_hold += dt
 			if revive_hold >= 2.0:
 				revive_hold = 0.0
-				Net.send_to(r.id, {"k": "revive", "by": Net.my_name}); r.down = false
-				hud.toast("You picked up %s." % r.pname)
+				if r.is_in_group("npcs"): r.revived()
+				else:
+					Net.send_to(r.id, {"k": "revive", "by": Net.my_name}); r.down = false
+					hud.toast("You picked up %s." % r.pname)
 		else:
 			for i in loot:
 				var c = loot[i]
@@ -189,6 +355,8 @@ func _process(dt: float) -> void:
 	elif Input.is_key_pressed(KEY_F3): set_quality(2)
 
 func _downed_near() -> Node3D:
+	for n in npcs.values():
+		if n.down and n.global_position.distance_to(player.global_position) < 2.4: return n
 	for r in remotes.values():
 		if r.down and not r.dead and r.global_position.distance_to(player.global_position) < 2.4: return r
 	return null
@@ -336,11 +504,73 @@ func kills_left() -> int:
 	return alive
 
 func _on_died() -> void:
+	if story:
+		# reload the last checkpoint
+		hud.show_death(false, true)
+		await get_tree().create_timer(3.5).timeout
+		Net.set_meta("boot", "continue")
+		get_tree().reload_current_scene()
+		return
 	hud.show_death(Net.online())
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.keycode == KEY_ENTER and player and player.dead and not Net.online():
 		get_tree().reload_current_scene()
+
+## ---------- automated story run-through: plays every beat with a robot player, logs and screenshots
+func _run_story_test() -> void:
+	Engine.time_scale = float(OS.get_environment("CS_TIMESCALE")) if OS.get_environment("CS_TIMESCALE") != "" else 3.0
+	var shots := OS.get_environment("CS_SHOTS") != ""
+	var one_shot := float(OS.get_environment("CS_SHOTDELAY")) if OS.get_environment("CS_SHOTDELAY") != "" else 0.0
+	var t0 := Time.get_ticks_msec(); var last_step := ""; var shot_t := 0.0; var kill_t := 0.0; var shot_n := 0
+	while Time.get_ticks_msec() - t0 < 1800000:
+		await get_tree().create_timer(0.25).timeout
+		var D = director
+		if chapter.save.step != last_step:
+			last_step = chapter.save.step; print("STORY step ", last_step)
+			if last_step == "done": break
+		if D._choice_open: D.auto_choice(0)
+		if D.note_panel.visible: D.close_note()
+		if OS.get_environment("CS_DIETEST") != "" and not Net.has_meta("died_once") and Time.get_ticks_msec() - t0 > 8000:
+			Net.set_meta("died_once", 1); print("STORY test: killing the player at ", last_step); player.hurt(999.0, player.global_position); return
+		if player.dead: print("STORY player died at ", last_step); break
+		player.health = maxf(player.health, 60.0)     # the robot isn't testing difficulty
+		# interact with anything in reach of the objective
+		if not D.in_cut:
+			for it in interacts.duplicate():
+				if D.obj_text.begins_with("Search") or it.text.begins_with("Search"):
+					player.global_position = it.pos - Vector3.UP * 0.9 + Vector3(0.8, 0, 0); it.cb.call(); interacts.erase(it); break
+			# shoot whatever is hunting us, one at a time
+			kill_t -= 0.25
+			if kill_t <= 0:
+				for z in zombies:
+					if is_instance_valid(z) and z.state in [z.S.CHASE, z.S.ATTACK, z.S.ALERT] and z.global_position.distance_to(player.global_position) < 60:
+						z.take_hit(200.0, z.global_position + Vector3.UP * 1.6, Vector3.FORWARD, player); kill_t = 0.6; break
+			# walk (teleport) toward the objective
+			if D.obj_target != null and not player.frozen:
+				var tp: Vector3 = D.obj_target.global_position if D.obj_target is Node3D else D.obj_target
+				var d := player.global_position.distance_to(tp)
+				if d > 3.0:
+					var step := (tp - player.global_position).normalized() * minf(12.0, d - 2.0)
+					var np := player.global_position + step
+					if tp.y > 10.5 and d < 25: np = tp + Vector3(1.0, 0.2, 0.5)
+					else: np.y = maxf(world.height_at(np.x, np.z), np.y) + 0.3
+					player.global_position = np
+			elif chapter.save.step == "hold" and D.obj_text.begins_with("Finish"):
+				for z in zombies:
+					if is_instance_valid(z) and z.state != z.S.DEAD and z.global_position.distance_to(player.global_position) < 70: z.take_hit(500.0, z.global_position + Vector3.UP, Vector3.FORWARD, player)
+		if one_shot > 0.0 and Time.get_ticks_msec() - t0 > one_shot * 1000.0:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("user://shot_%s.jpg" % OS.get_environment("CS_SHOTSTEP"), 0.88)
+			print("STORY shot taken"); break
+		if shots:
+			shot_t -= 0.25
+			if shot_t <= 0:
+				shot_t = 6.0 * Engine.time_scale
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("user://story_%03d_%s.jpg" % [shot_n, last_step], 0.85); shot_n += 1
+	print("STORY test finished at ", chapter.save.step, " in ", (Time.get_ticks_msec() - t0) / 1000, " s; zombies spawned=", zombies.size())
+	get_tree().quit()
 
 ## ---------- automated co-op check (two headless instances against a local server)
 func _log(m: String) -> void: print("NET[%s] %s" % [net_test, m])

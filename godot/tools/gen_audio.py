@@ -26,7 +26,7 @@ def gun(name, body_hz, crack, dur, tail):
     rumble = lp_fast(n, 40) * env(tt, .002, tail) * 3
     mech = np.zeros_like(tt); i0 = int(SR * .05); mech[i0:i0 + 400] = rng.standard_normal(400) * np.exp(-np.arange(400) / 60) * .15
     save(name, reverb(blast + boom + rumble + mech, .5, .4))
-gun('pistol', 140, 1.0, .9, .12); gun('rifle', 110, 1.3, 1.2, .2); gun('shotgun', 80, 1.6, 1.4, .28)
+pass
 tt = t(3.0); n = rng.standard_normal(len(tt))
 save('explosion', reverb(lp_fast(n, 6) * env(tt, .002, .08) * 1.5 + lp_fast(n, 90) * env(tt, .01, .7) * 6 + np.sin(2 * np.pi * 38 * tt) * env(tt, .005, .5) * 1.2, .9, .5))
 tt = t(.25); save('click', np.where(tt < .006, rng.standard_normal(len(tt)), 0) * np.exp(-tt / .003) + np.where((tt > .08) & (tt < .09), rng.standard_normal(len(tt)) * .6, 0))
@@ -53,4 +53,12 @@ tt = t(12.0); n = rng.standard_normal(len(tt))
 w = lp_fast(n, 200) * (0.6 + .4 * np.sin(2 * np.pi * tt / 12 * 3) ** 2) + lp_fast(n, 25) * .15
 xf = int(SR * .5); w[:xf] = w[:xf] * np.linspace(0, 1, xf) + w[-xf:] * np.linspace(1, 0, xf); w = w[:-xf]
 save('wind', w)
+# rain: dense filtered noise with random droplet ticks, seamless loop
+tt = t(10.0); n = rng.standard_normal(len(tt))
+r = lp_fast(n, 3) * .5 + lp_fast(n, 14) * .8
+drops = np.zeros(len(tt)); idx = rng.integers(0, len(tt) - 300, 4000)
+for i in idx: drops[i:i + 300] += rng.standard_normal(300) * np.exp(-np.arange(300) / 40) * rng.uniform(.1, .5)
+r += drops
+xf = int(SR * .5); r[:xf] = r[:xf] * np.linspace(0, 1, xf) + r[-xf:] * np.linspace(1, 0, xf); r = r[:-xf]
+save('rain', r)
 print('ok', sorted(os.listdir(OUT)))

@@ -318,8 +318,20 @@ The Forward+ look uses SDFGI, volumetric fog, SSAO/SSIL, AgX tonemapping, an HDR
 - If the host leaves, hosting migrates to another player.
 - Barrels and ammo crates are synced. Loose physics props are not.
 
+**Story (phase 3), The Cordon Part One, "Day Six":** one continuous stretch with autosave checkpoints instead of levels. The opening was rewritten for tension, closer to The Last of Us in tone:
+- The night crash and a first kill with four rounds.
+- A stealth walk to Eli's SOS light.
+- Eli's grandfather, handled off-screen.
+- Dawn in Greywater.
+- Reyes shooting his lieutenant to save a nine-year-old at Checkpoint Bravo, then holding the gate.
+- The dark clinic.
+- Tom's goodbye to Mia.
+- Dusk on the harbor road with Eli, Reyes, June and Mia.
+
+Under it: a cutscene/dialogue director, companions who fight and keep stealth, an awareness-based stealth system, time of day, and rain. 48 lines were newly voiced.
+
 **Not ported yet:**
-- the story
+- Part Two onward
 - co-op operations
 - driving
 - Haven

@@ -11,6 +11,10 @@ var nsnaps: Array = []          # [server_ms, pos, yaw]
 var near_d := 0.0               # distance to the nearest player, from the last think
 var last_hit_by := 0            # co-op: player id that last hit us (for kill credit)
 var dirty := true
+var held := false               # story: frozen during a cutscene
+var scripted := false           # story: moved by the scene itself
+var aware := 0.0                # stealth: 0..1, alerts at 1
+var suspicious := false
 var state := S.IDLE
 var hp := 100.0
 var runner := false
@@ -174,6 +178,10 @@ func become_host_sim() -> void:
 func _physics_process(dt: float) -> void:
 	if puppet:
 		_puppet(dt); return
+	if held:
+		velocity.x = 0; velocity.z = 0
+		if not is_on_floor(): velocity.y -= gravity * dt
+		move_and_slide(); return
 	state_t += dt
 	if not is_on_floor(): velocity.y -= gravity * dt
 	if state == S.DEAD:
@@ -217,7 +225,12 @@ func _physics_process(dt: float) -> void:
 	var v := safe_vel if agent.avoidance_enabled and want != Vector3.ZERO else want
 	velocity.x = lerpf(velocity.x, v.x, minf(dt * 8, 1)); velocity.z = lerpf(velocity.z, v.z, minf(dt * 8, 1))
 	if want.length() > 0.1: _face(global_position + velocity, dt * 6)
+	var pre := global_position
 	move_and_slide()
+	if is_on_floor() and is_on_wall() and want.length() > 0.3 and Vector2(global_position.x - pre.x, global_position.z - pre.z).length() < want.length() * dt * 0.5:
+		var fwd := Vector3(want.x, 0, want.z).normalized() * 0.15
+		if not test_move(global_transform, Vector3.UP * 0.4) and not test_move(global_transform.translated(Vector3.UP * 0.4), fwd):
+			global_position += Vector3.UP * 0.4 + fwd; apply_floor_snap()
 
 func _face(p: Vector3, k: float) -> void:
 	var d := p - global_position; d.y = 0
@@ -228,10 +241,11 @@ func _face(p: Vector3, k: float) -> void:
 func _pick_target() -> void:
 	## nearest standing player (this machine's or a teammate's)
 	var best: Node3D = null; var bd := 1e9; near_d = 1e9
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in get_tree().get_nodes_in_group("players") + get_tree().get_nodes_in_group("npcs"):
 		var d: float = global_position.distance_to(p.global_position)
-		near_d = minf(near_d, d)
+		if p.is_in_group("players"): near_d = minf(near_d, d)
 		if p.health <= 0 or p.get("down") or p.get("dead"): continue
+		if p.is_in_group("npcs") and (p.vis_mult <= 0.0 or state not in [S.CHASE, S.ATTACK]): continue
 		if d < bd: bd = d; best = p
 	if best and (best != target or not is_instance_valid(target)):
 		if not is_instance_valid(target) or state != S.ATTACK: target = best
@@ -241,12 +255,29 @@ func _think(pd: float) -> void:
 	if not is_instance_valid(target): return
 	pd = global_position.distance_to(target.global_position)
 	var sees := false
-	if pd < 38.0 and target.health > 0:
+	var vis: float = target.get("vis_mult") if target.get("vis_mult") != null else 1.0
+	var sight: float = 38.0 * vis * (get_node("/root/Game").sight_mult if get_node_or_null("/root/Game") else 1.0)
+	if pd < sight and target.health > 0:
 		var to := (target.global_position - global_position).normalized()
 		var fwd := -global_basis.z
-		if fwd.dot(to) > -0.2 or pd < 6.0:
-			var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.6, target.global_position + Vector3.UP * 1.4, 1)
+		if fwd.dot(to) > -0.2 or pd < 3.0:
+			var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.6, target.global_position + Vector3.UP * 1.2, 1)
 			sees = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	# hearing footsteps (sprinting is loud, crouch-walking is nearly silent)
+	var heard_steps: bool = target.get("noise_r") != null and pd < float(target.noise_r)
+	if state in [S.IDLE, S.FEED, S.WANDER]:
+		# awareness builds before they commit: close and in plain view is instant, far or half-hidden takes a while
+		if sees: aware += (1.0 - pd / maxf(sight, 1.0)) * 2.2 + (0.6 if pd < 4.0 else 0.0)
+		elif heard_steps: aware += 0.35
+		else: aware = maxf(aware - 0.15, 0.0)
+		suspicious = aware > 0.25
+		if aware >= 1.0:
+			aware = 0.0; suspicious = false; last_seen = target.global_position; set_state(S.ALERT); return
+		if heard_steps and not sees and state != S.WANDER:
+			agent.target_position = target.global_position; set_state(S.WANDER); return   # go and look
+		if suspicious:
+			_face(target.global_position, 1.0); return
+		sees = false
 	if sees: last_seen = target.global_position
 	match state:
 		S.IDLE, S.FEED:

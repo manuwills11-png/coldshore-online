@@ -231,11 +231,12 @@ func _build_items() -> void:
 				node.position = p; node.rotation.y = rot; static_root.add_child(node)
 			"trimesh":
 				node.position = p; node.rotation.y = rot; static_root.add_child(node)
+				if str(it.src) == "vic:VIC_house": _ramps()
 				var body := StaticBody3D.new(); node.add_child(body)
-				for mi in node.find_children("*", "MeshInstance3D", true, false):
+				for mi in node.find_children("*", "MeshInstance3D", true, false) + ([node] if node is MeshInstance3D else []):
 					var shape := (mi as MeshInstance3D).mesh.create_trimesh_shape()
 					var cs := CollisionShape3D.new(); cs.shape = shape
-					body.add_child(cs); cs.transform = _rel_xf(node, mi)
+					body.add_child(cs); cs.transform = _rel_xf(node, mi) if mi != node else Transform3D.IDENTITY
 					var faces := shape.get_faces(); var xf: Transform3D = node.transform * cs.transform
 					obstacles.append([xf, faces])
 			_:
@@ -250,7 +251,14 @@ func _build_items() -> void:
 				if it.get("light", false) and lights_budget > 0:
 					lights_budget -= 1
 					var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.78, 0.5); l.light_energy = 2.2; l.omni_range = 16
-					l.position = Vector3(0.55, 3.5, 0); l.shadow_enabled = false; body.add_child(l)
+					l.position = Vector3(0.55, 3.5, 0); l.shadow_enabled = false; body.add_child(l); l.add_to_group("street_lights")
+
+func _ramps() -> void:
+	## invisible ramps over the Hartwell house's staircase and porch steps (measured by tools/scan_vic), so feet don't snag
+	for r in [[Vector3(37.5, 10.02, -35.0), Vector3(1.15, 0.12, 5.0), deg_to_rad(27.8)], [Vector3(37.5, 8.22, -25.5), Vector3(2.2, 0.12, 2.0), deg_to_rad(18.7)]]:
+		var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = r[1]; cs.shape = bs
+		body.add_child(cs); body.position = r[0]; body.rotation.x = r[2]; static_root.add_child(body)
+		obstacles.append([body.transform, AABB(-r[1] / 2, r[1])])
 
 func _rel_xf(root: Node3D, n: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY; var cur: Node = n
@@ -380,6 +388,15 @@ func _bake_navmesh() -> void:
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
 	nm.filter_baking_aabb = AABB(Vector3(-NAV_RADIUS, -20, -NAV_RADIUS), Vector3(NAV_RADIUS * 2 - 40, 80, NAV_RADIUS * 2))
+	# the bake takes a few seconds, so the result is cached per world layout (deaths reload the scene)
+	var key := "user://nav_%s_%d.res" % [FileAccess.get_md5("res://terrain/layout.json").substr(0, 10), obstacles.size()]
+	nav_region = NavigationRegion3D.new(); nav_region.name = "Nav"; add_child(nav_region)
+	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, nm.cell_size)
+	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, nm.cell_height)
+	if ResourceLoader.exists(key):
+		var cached = ResourceLoader.load(key)
+		if cached is NavigationMesh and cached.get_polygon_count() > 100:
+			nav_region.navigation_mesh = cached; print("NAV from cache, polys=", cached.get_polygon_count()); return
 	var src := NavigationMeshSourceGeometryData3D.new()
 	for o in obstacles:
 		var xf: Transform3D = o[0]
@@ -403,13 +420,11 @@ func _bake_navmesh() -> void:
 			xc += step
 		zc += step
 	src.add_faces(faces, Transform3D.IDENTITY)
-	nav_region = NavigationRegion3D.new(); nav_region.name = "Nav"; add_child(nav_region)
-	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, nm.cell_size)
-	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, nm.cell_height)
 	var t0 := Time.get_ticks_msec()
 	await get_tree().process_frame
 	print("NAV faces=", faces.size() / 3, " obstacles=", obstacles.size(), " src_verts=", src.get_vertices().size())
 	NavigationServer3D.bake_from_source_geometry_data(nm, src)
 	print("NAV bake returned")
 	nav_region.navigation_mesh = nm
+	ResourceSaver.save(nm, key)
 	print("NAV baked in ", Time.get_ticks_msec() - t0, " ms, polys=", nm.get_polygon_count())

@@ -1,0 +1,402 @@
+{
+"p_hart": {
+"s": "HART",
+"t": "This is Colonel Hart, Calder County Cordon. The county is under federal quarantine. Remain in your homes. Do not approach the cordon line."
+},
+"p_sam": {
+"s": "SAM",
+"t": "Hey, it's me. If you get this, do not come to the county. Please. They told us it was a ventilation fault at work. It isn't. I'm leaving something for you at the clinic in Greywater..."
+},
+"p_pickup": {
+"s": "YOU",
+"t": "Come on, Sam. Pick up."
+},
+"p_woman": {
+"s": "YOU",
+"t": "Is she... hey! Hey, are you okay?"
+},
+"p_getup": {
+"s": "YOU",
+"t": "Okay. Okay. Get up."
+},
+"p_glove": {
+"s": "YOU",
+"t": "Four rounds. Make them count."
+},
+"p_after": {
+"s": "YOU",
+"t": "She was waving me down. She was asking for help."
+},
+"p_light": {
+"s": "YOU",
+"t": "Somebody's signalling."
+},
+"e_door": {
+"s": "ELI",
+"t": "Whoa, whoa! Don't shoot! You're not one of them. You're... talking. Okay. Okay."
+},
+"e_inside": {
+"s": "ELI",
+"t": "Over here. Into the light. Keep your voice down, they hear everything at night."
+},
+"e_name": {
+"s": "ELI",
+"t": "I'm Eli. I fix cars at Marsh Auto. Fixed. I saw your crash from the window. That was a really bad crash."
+},
+"e_bg_mechanic": {
+"s": "ELI",
+"t": "Wait, you're a mechanic? Thank God. Somebody who knows what a starter motor is."
+},
+"e_bg_paramedic": {
+"s": "ELI",
+"t": "You're a paramedic? Good. Stay close. I'm bad with blood. Which is a problem now."
+},
+"e_bg_cop": {
+"s": "ELI",
+"t": "You're a cop? Were. Okay. Just... please don't arrest me. I took the batteries from the hardware store."
+},
+"e_bg_hunter": {
+"s": "ELI",
+"t": "You can track? Good. They hunt by sound. Out there, quiet keeps you alive."
+},
+"e_c_sam": {
+"s": "YOU",
+"t": "I'm looking for my sibling. Sam. Sam works for Halden."
+},
+"e_c_why": {
+"s": "YOU",
+"t": "Why were you signalling?"
+},
+"e_r_sam": {
+"s": "ELI",
+"t": "Halden? The lab up north? Their trucks came through every night. Nobody who went near that checkpoint came back."
+},
+"e_r_why": {
+"s": "ELI",
+"t": "Morse code. Grandpa taught me. S, O, S. You're the first thing that answered that wasn't... them."
+},
+"e_thump": {
+"s": "ELI",
+"t": "That's... that's my grandpa."
+},
+"e_bit": {
+"s": "ELI",
+"t": "He got bit on Tuesday. Out by the mailbox. He told me what to do when it happened. He made me promise."
+},
+"e_cant": {
+"s": "ELI",
+"t": "I tied him to the bed. I've been standing at that door for two days. I can't. I can't do it."
+},
+"e_c_me": {
+"s": "YOU",
+"t": "I'll do it. Wait in the kitchen."
+},
+"e_c_him": {
+"s": "YOU",
+"t": "He asked you, Eli. Not me. I'll be right here."
+},
+"e_name_w": {
+"s": "ELI",
+"t": "His name's Walter. Just... say his name. Okay?"
+},
+"e_night_w": {
+"s": "YOU",
+"t": "Goodnight, Walter."
+},
+"e_yeah": {
+"s": "ELI",
+"t": "Yeah. Yeah, he did."
+},
+"e_after": {
+"s": "ELI",
+"t": "He'd have liked you. He liked anyone who could fix a radiator."
+},
+"e_wait": {
+"s": "ELI",
+"t": "We should wait for light. They're slower in the day. Mostly."
+},
+"d_plan": {
+"s": "ELI",
+"t": "The cordon's west, at Checkpoint Bravo. If anyone knows where Sam went, it's the soldiers. Or the clinic. Everybody ends up at the clinic."
+},
+"d_low": {
+"s": "ELI",
+"t": "Stay low. We go around them."
+},
+"d_lot": {
+"s": "ELI",
+"t": "That's a lot of them. That's a LOT of them!"
+},
+"t_e1": {
+"s": "ELI",
+"t": "My boss at the shop drank tap water every morning. Said bottled water was a scam."
+},
+"t_e2": {
+"s": "ELI",
+"t": "When this is over I'm opening a garage somewhere with no water supply."
+},
+"t_e3": {
+"s": "ELI",
+"t": "Lights are still on. Who keeps the lights on during an apocalypse?"
+},
+"t_e4": {
+"s": "ELI",
+"t": "Do you think they know what they're doing? The zombies, I mean. Like, in there."
+},
+"t_e5": {
+"s": "ELI",
+"t": "I keep thinking about that."
+},
+"b_shots": {
+"s": "ELI",
+"t": "Gunshots. That's the checkpoint."
+},
+"b_kes1": {
+"s": "KES",
+"t": "Exposure protocol. Anyone who's been inside the line is a carrier. On your knees."
+},
+"b_tom1": {
+"s": "TOM",
+"t": "We're not sick! Look at her. She's nine years old. Please!"
+},
+"b_kes2": {
+"s": "KES",
+"t": "Sergeant. Your weapon."
+},
+"b_rey1": {
+"s": "REY",
+"t": "Sir, they're not showing symptoms."
+},
+"b_kes3": {
+"s": "KES",
+"t": "I didn't ask what they're showing. I gave you an order."
+},
+"b_rey2": {
+"s": "REY",
+"t": "No, sir."
+},
+"b_kes4": {
+"s": "KES",
+"t": "Then I'll do it myself."
+},
+"b_mia": {
+"s": "MIA",
+"t": "Daddy!"
+},
+"b_sol": {
+"s": "SOL",
+"t": "Jesus, Reyes! What did you do?!"
+},
+"b_go": {
+"s": "REY",
+"t": "Get your girl to the clinic! Go! Now!"
+},
+"b_hold": {
+"s": "REY",
+"t": "Hear that? The generator draws them. Here they come. Hold this line with me for sixty seconds, then we roll."
+},
+"b_last": {
+"s": "REY",
+"t": "That was the last wave. Finish the stragglers!"
+},
+"b_sgt": {
+"s": "REY",
+"t": "Sergeant Luis Reyes. Used to be Cordon. They ordered us to fire on anyone crossing the line. Sick or not. I said no."
+},
+"b_des": {
+"s": "ELI",
+"t": "So you are a deserter."
+},
+"b_con": {
+"s": "REY",
+"t": "I'm a conscience. Different paperwork."
+},
+"b_c_sam": {
+"s": "YOU",
+"t": "My sibling worked at Halden. Station Nine."
+},
+"b_c_shot": {
+"s": "YOU",
+"t": "You shot your own officer."
+},
+"b_r_sam": {
+"s": "REY",
+"t": "Halden. Their convoys came through here every night. Biological samples, the manifest said. Loaded going north. Empty coming back."
+},
+"b_r_shot": {
+"s": "REY",
+"t": "He was going to shoot a nine year old. I'll answer for it. Just not to him."
+},
+"b_gun": {
+"s": "REY",
+"t": "Here. Take the twelve gauge. Rack it after every shot, aim for the chest. You'll be fine."
+},
+"b_clinic": {
+"s": "REY",
+"t": "Greywater Clinic is just south. If anyone knows where your sibling went, it's the nurse who stayed."
+},
+"b_bleed": {
+"s": "REY",
+"t": "And that man was bleeding. Let's move."
+},
+"c_power": {
+"s": "ELI",
+"t": "The power's out. Since when is the clinic's power out?"
+},
+"c_lights": {
+"s": "REY",
+"t": "Flashlights. Stay tight."
+},
+"c_june1": {
+"s": "JUN",
+"t": "Stop right there. Are any of you bitten? Show me your hands. All of you."
+},
+"c_june2": {
+"s": "JUN",
+"t": "Okay. I'm June. June Park. I'm a nurse. When they evacuated the staff, I stayed. Someone had to."
+},
+"c_june3": {
+"s": "JUN",
+"t": "The man who came in with the little girl. He's in the back. He's been bitten."
+},
+"c_tom1": {
+"s": "TOM",
+"t": "You're the one from the checkpoint. Thank you. For her."
+},
+"c_tom2": {
+"s": "TOM",
+"t": "Her mother's sister runs the harbor. Dara. Dara Okoye. Take her to Dara. Please. I won't... I won't be here."
+},
+"c_c_prom": {
+"s": "YOU",
+"t": "I'll get her there. I promise."
+},
+"c_c_hang": {
+"s": "YOU",
+"t": "You can tell her yourself. Hang on."
+},
+"c_tom_ty": {
+"s": "TOM",
+"t": "Thank you."
+},
+"c_tom_no": {
+"s": "TOM",
+"t": "We both know I can't."
+},
+"c_sam1": {
+"s": "JUN",
+"t": "Sam was here three days ago. Brought me water filters. Asked me to hold onto something for family. You have Sam's eyes."
+},
+"c_sam2": {
+"s": "JUN",
+"t": "Sam's badge, and a note. Sam said if family came, go to Dara at the Harbor Union."
+},
+"c_dara": {
+"s": "REY",
+"t": "Dara Okoye. Runs the docks. Tough as the pilings."
+},
+"c_tape": {
+"s": "SAM",
+"t": "If you're hearing this, you came anyway. Of course you did. It's in the water. Halden put it in the reservoir, and I can prove it. Find Dara. I'll find you."
+},
+"c_mia1": {
+"s": "MIA",
+"t": "Daddy, you said we'd go see the boats."
+},
+"c_tom3": {
+"s": "TOM",
+"t": "You're gonna see them, bug. You're gonna see all of them. Go with them now. Be brave for me."
+},
+"c_mia2": {
+"s": "MIA",
+"t": "Okay."
+},
+"c_stay": {
+"s": "JUN",
+"t": "I'll stay with him. Take her outside. I'll be right behind you."
+},
+"c_quiet": {
+"s": "JUN",
+"t": "He went quiet. He wasn't afraid."
+},
+"c_join": {
+"s": "JUN",
+"t": "I'm coming with you. You're gonna need someone who can stitch."
+},
+"k_hour": {
+"s": "ELI",
+"t": "Harbor's an hour on foot. Longer with the dead out."
+},
+"k_aunt": {
+"s": "MIA",
+"t": "Is my aunt nice?"
+},
+"k_pier": {
+"s": "REY",
+"t": "She once threw me off a pier. So, yes."
+},
+"k_hold": {
+"s": "YOU",
+"t": "Hold on, Sam. We're coming."
+},
+"x_e_nice": {
+"s": "ELI",
+"t": "Nice shot!"
+},
+"x_e_got": {
+"s": "ELI",
+"t": "Got one!"
+},
+"x_e_hit": {
+"s": "ELI",
+"t": "I'm hit! I'm hit!"
+},
+"x_e_help": {
+"s": "ELI",
+"t": "Help! I can't get up!"
+},
+"x_e_ty": {
+"s": "ELI",
+"t": "Thanks. I owe you. Again."
+},
+"x_r_down": {
+"s": "REY",
+"t": "Target down."
+},
+"x_r_good": {
+"s": "REY",
+"t": "Good kill."
+},
+"x_r_here": {
+"s": "REY",
+"t": "Here they come. Pick your shots!"
+},
+"x_r_hurt": {
+"s": "REY",
+"t": "I'm down! Watch your six!"
+},
+"x_r_multi": {
+"s": "REY",
+"t": "Contacts, multiple! Fall back on me!"
+},
+"x_j_done": {
+"s": "JUN",
+"t": "That one's done."
+},
+"x_j_hurt": {
+"s": "JUN",
+"t": "I'm hurt! Somebody!"
+},
+"x_j_heal": {
+"s": "JUN",
+"t": "Hold still. This is going to sting."
+},
+"x_j_healed": {
+"s": "JUN",
+"t": "There. You'll live. Don't make me do that again."
+},
+"x_j_move": {
+"s": "JUN",
+"t": "Keep moving."
+}
+}
