@@ -294,6 +294,32 @@ Rey stood inside the footprint of one of the checkpoint tents, and the tents wer
 - Zombies outside the view or beyond 170 m are no longer drawn, and only those within 35 m cast shadows. Before, every zombie drew itself and its shadow every frame.
 - A town's zombies arrive two per frame instead of all at once, which removes the hitch when you drive into a town.
 
+## Godot port (phase 1, December 2026)
+
+The game is moving from the browser prototype to **Godot 4.6** (`godot/` in this repo; see `godot/README.md`). Phase 1 is a playable slice of Greywater and Checkpoint Bravo built on the open-source pieces from "10 Game Repos for Claude Code":
+
+- **Jolt** physics (built into Godot): player, zombies, crates and barrels you can shove or shoot around, and red barrels that explode and set each other off.
+- **Terrain3D**: 1 km of terrain using six Poly Haven PBR ground textures, an auto-shader for slopes, and painted roads, town dirt and beach.
+- **FastNoiseLite**: the heights.
+- **Recast**: a navmesh baked at load, with RVO avoidance so zombies path around houses and cars.
+- **meshoptimizer**: LODs, through Godot's importer.
+
+All the models carry over from the web build. There are 142 zombies, which see you, hear gunshots and explosions, stagger when hit, take 4x damage to the head, and sleep when far away.
+
+You get three guns (M9, AKM, R870), with recoil, aim-down-sights, reloads, tracers and decals.
+
+The Forward+ look uses SDFGI, volumetric fog, SSAO/SSIL, AgX tonemapping, an HDRI sky, grass that moves in the wind, and a sea shader.
+
+**Not ported yet:**
+- the story
+- online co-op
+- driving
+- Haven
+- the rest of the county
+- first-person arms
+- inventory
+- saves
+
 ## Weapons and the armory
 
 Guns are scarce. You start with a pistol. The workshop issues the standard guns, and everything else has to be found.
