@@ -8,6 +8,8 @@ AAA-style games. Phase 1 is a playable vertical slice: Greywater and Checkpoint 
 1. Install **Godot 4.6** (4.6.3 tested) from godotengine.org.
 2. Open this folder (`godot/`) as a project, let it import (first time takes a few minutes), press **Play** (F5).
 
+The title screen offers **Play solo**, **Host co-op** (gives you a 4-letter room code) and **Join** (type a friend's code).
+
 Controls: WASD move · Shift sprint · Ctrl crouch · Space jump · LMB fire · RMB aim · R reload · 1-3 / wheel switch gun ·
 F torch · E pick up ammo · F1/F2/F3 low/medium/high graphics · Esc frees the mouse.
 
@@ -32,6 +34,28 @@ explosions (160 m); stagger when hit; 4x damage to the head; sleep beyond 140 m 
 Guns: hitscan with spread that opens when moving or jumping, recoil that recovers, aim-down-sights, reloads, muzzle flash light,
 tracers, impact dust/sparks, bullet-hole and blood decals.
 
+## Co-op (phase 2)
+
+Up to 6 players over the internet through the existing ColdShore server on Render (`wss://coldshore-online.onrender.com/godot`,
+handled by `godot_relay.js` in the repo root). No port forwarding.
+
+- **Host-simulated zombies.** The player who hosts runs the zombie AI and streams positions and states 10 times a second;
+  everyone else shows them smoothly about 110 ms in the past, timed against the server's clock. The world itself is built from the
+  same files and seeds on every machine, so houses, props, zombies and runners match without being sent.
+- **Shooting a zombie** on a guest's screen sends the hit to the host, who applies it; kill and headshot credit goes back to whoever
+  fired. Zombies attack whoever is nearest, on any machine.
+- **Teammates** show as their chosen survivor with a name tag, walk/run animations, their gun in hand, muzzle flashes and positional
+  gunfire. Their shots alert zombies on the host.
+- **Going down.** At 0 health you go down and bleed out in 45 s (20 s if nobody is within 150 m). A teammate holds **E** beside you
+  for 2 s to pick you up with 40 health. Bleeding out puts you back at Checkpoint Bravo after 8 s.
+- **Barrels and ammo.** The host decides when a barrel goes up and tells everyone; picking up an ammo crate removes it for everyone.
+  Someone who joins late gets the full zombie state, spent barrels and taken crates.
+- **Host leaves:** the server hands hosting to the longest-connected player and their game takes over the zombies where they were.
+- Loose crates and barrels you shove around are not synced yet (each screen has its own), and neither are torches or reloads.
+
+Tested with two headless games against a local copy of the server: replication, a guest killing the host's zombie and getting
+the credit, a zombie downing the guest, a revive, and host migration (the guest took over all 142 zombies).
+
 ## Regenerating the world
 
 ```
@@ -42,7 +66,7 @@ python3 tools/gen_audio.py     # assets/sfx/*.wav (all sounds are synthesised)
 
 ## Not yet ported (later phases)
 
-Story campaign and cutscenes, online co-op (Godot's high-level multiplayer replaces the Node server), driving, Haven, the rest of
+Story campaign and cutscenes, co-op operations and Haven (co-op is free-roam for now), driving, Haven, the rest of
 the county and towns, weapons beyond the three, first-person arms, inventory/crafting, saves, day/night.
 
 ## Notes

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ca5b6ywrkgdit"
-path="res://.godot/imported/people_REY.glb-fa101b2599ffb83eb4a1f6f542041ba2.scn"
+uid="uid://bkxfh5an5p7un"
+path="res://.godot/imported/people_PF1.glb-d29dfe0dbbaea05bb09836251e0a4d98.scn"
 
 [deps]
 
-source_file="res://assets/models/people_REY.glb"
-dest_files=["res://.godot/imported/people_REY.glb-fa101b2599ffb83eb4a1f6f542041ba2.scn"]
+source_file="res://assets/models/people_PF1.glb"
+dest_files=["res://.godot/imported/people_PF1.glb-d29dfe0dbbaea05bb09836251e0a4d98.scn"]
 
 [params]
 
@@ -39,4 +39,4 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=3
+gltf/embedded_image_handling=1

@@ -5,6 +5,12 @@ extends CharacterBody3D
 enum S { IDLE, WANDER, FEED, ALERT, CHASE, ATTACK, STAGGER, DEAD }
 
 var kind := "ZA"
+var zid := 0
+var puppet := false             # co-op: on non-host screens zombies only show what the host's simulation says
+var nsnaps: Array = []          # [server_ms, pos, yaw]
+var near_d := 0.0               # distance to the nearest player, from the last think
+var last_hit_by := 0            # co-op: player id that last hit us (for kill credit)
+var dirty := true
 var state := S.IDLE
 var hp := 100.0
 var runner := false
@@ -28,8 +34,8 @@ var heard := false
 
 static var groans: Array = []
 
-func setup(k: String, p: Vector3, plr: Node3D, run: bool) -> void:
-	kind = k; position = p; home = p; target = plr; runner = run
+func setup(k: String, p: Vector3, plr: Node3D, run: bool, id := 0) -> void:
+	kind = k; position = p; home = p; target = plr; runner = run; zid = id
 
 func _ready() -> void:
 	add_to_group("zombies")
@@ -61,7 +67,7 @@ func _ready() -> void:
 	think_t = randf() * 0.5
 
 func set_state(s: S) -> void:
-	state = s; state_t = 0.0
+	state = s; state_t = 0.0; dirty = true
 	match s:
 		S.IDLE: _play("Idle", 0.4)
 		S.FEED: _play("Feed", 0.4)
@@ -86,7 +92,7 @@ func _groan(pitch := 1.0) -> void:
 	voice.stream = groans[randi() % groans.size()]; voice.pitch_scale = pitch * randf_range(0.85, 1.12); voice.play()
 
 func hear(pos: Vector3, loud: float) -> void:
-	if state == S.DEAD: return
+	if state == S.DEAD or puppet: return
 	var d := global_position.distance_to(pos)
 	if d < loud and state != S.CHASE and state != S.ATTACK:
 		last_seen = pos; heard = true
@@ -100,11 +106,19 @@ func take_hit(dmg: float, pos: Vector3, dir: Vector3, from: Node3D) -> Dictionar
 	if state == S.DEAD: return {"killed": false}
 	var local_y := pos.y - global_position.y
 	var head := local_y > head_y - 0.05
+	if puppet:
+		# not ours to simulate: the host applies it and the result comes back in its updates
+		Net.send_host({"k": "zhit", "i": zid, "d": dmg, "y": local_y, "v": [dir.x, dir.y, dir.z]})
+		return {"killed": false, "head": head, "remote": true}
+	if from and from.get("id") != null: last_hit_by = int(from.get("id"))
+	elif from and from.is_in_group("player"): last_hit_by = Net.my_id
 	hp -= dmg * (4.0 if head else (0.65 if local_y < 0.9 else 1.0))
 	velocity += dir * (1.5 if head else 0.8)
 	if asleep: _wake()
 	if hp <= 0:
-		_die(dir); return {"killed": true, "head": head}
+		_die(dir)
+		get_node("/root/Game").zombie_killed(self, last_hit_by, head)
+		return {"killed": true, "head": head}
 	last_seen = from.global_position
 	if state != S.ATTACK and randf() < (0.6 if dmg > 25 else 0.3):
 		set_state(S.STAGGER)
@@ -130,7 +144,36 @@ func _die(dir: Vector3) -> void:
 func _fade_out() -> void:
 	var tw := create_tween(); tw.tween_property(self, "position:y", position.y - 0.8, 3.0); tw.tween_callback(queue_free)
 
+func net_state(t: float, p: Vector3, ry: float, st: int, alive: bool) -> void:
+	nsnaps.append([t, p, ry]); while nsnaps.size() > 8: nsnaps.pop_front()
+	if asleep: _wake()
+	if not alive and state != S.DEAD:
+		_die(Vector3.ZERO)
+	elif alive and st != state and state != S.DEAD:
+		set_state(st as S)
+
+func _puppet(dt: float) -> void:
+	state_t += dt
+	if nsnaps.is_empty(): return
+	var t := Net.server_ms() - 110.0
+	var a: Array = nsnaps[0]; var b: Array = nsnaps[nsnaps.size() - 1]
+	var pos: Vector3; var ry: float
+	if t <= a[0]: pos = a[1]; ry = a[2]
+	elif t >= b[0]: pos = b[1]; ry = b[2]
+	else:
+		for i in range(nsnaps.size() - 1, 0, -1):
+			if nsnaps[i - 1][0] <= t: a = nsnaps[i - 1]; b = nsnaps[i]; break
+		var k: float = (t - a[0]) / maxf(b[0] - a[0], 1.0)
+		pos = (a[1] as Vector3).lerp(b[1], k); ry = lerp_angle(a[2], b[2], k)
+	global_position = global_position.lerp(pos, minf(dt * 20.0, 1.0)); rotation.y = lerp_angle(rotation.y, ry, minf(dt * 15.0, 1.0))
+
+func become_host_sim() -> void:
+	puppet = false; nsnaps.clear()
+	if state != S.DEAD: set_physics_process(true); think_t = 0.0
+
 func _physics_process(dt: float) -> void:
+	if puppet:
+		_puppet(dt); return
 	state_t += dt
 	if not is_on_floor(): velocity.y -= gravity * dt
 	if state == S.DEAD:
@@ -138,9 +181,9 @@ func _physics_process(dt: float) -> void:
 		move_and_slide()
 		if state_t > 2.5 and is_on_floor(): set_physics_process(false)
 		return
-	var pd := global_position.distance_to(target.global_position)
+	var pd := global_position.distance_to(target.global_position) if is_instance_valid(target) else 999.0
 	# Sleep far away: no physics, no animation. Woken by distance or noise.
-	if pd > 140.0 and state != S.CHASE:
+	if near_d > 140.0 and state != S.CHASE:
 		asleep = true; set_physics_process(false); anim.active = false; return
 	think_t -= dt
 	if think_t <= 0:
@@ -158,7 +201,7 @@ func _physics_process(dt: float) -> void:
 				var d := nxt - global_position; d.y = 0
 				if d.length() > 0.05: want = d.normalized() * (speed if state == S.CHASE else speed * 0.6)
 			elif state == S.WANDER: set_state(S.IDLE)
-			if state == S.CHASE and pd < 1.45 and target.health > 0: set_state(S.ATTACK)
+			if state == S.CHASE and pd < 1.45 and target.health > 0 and not target.get("down"): set_state(S.ATTACK)
 		S.ATTACK:
 			_face(target.global_position, dt * 8)
 			if state_t > 0.45 and not attack_hit:
@@ -182,7 +225,21 @@ func _face(p: Vector3, k: float) -> void:
 	var a := atan2(-d.x, -d.z)
 	rotation.y = lerp_angle(rotation.y, a, clampf(k, 0, 1))
 
+func _pick_target() -> void:
+	## nearest standing player (this machine's or a teammate's)
+	var best: Node3D = null; var bd := 1e9; near_d = 1e9
+	for p in get_tree().get_nodes_in_group("players"):
+		var d: float = global_position.distance_to(p.global_position)
+		near_d = minf(near_d, d)
+		if p.health <= 0 or p.get("down") or p.get("dead"): continue
+		if d < bd: bd = d; best = p
+	if best and (best != target or not is_instance_valid(target)):
+		if not is_instance_valid(target) or state != S.ATTACK: target = best
+
 func _think(pd: float) -> void:
+	_pick_target()
+	if not is_instance_valid(target): return
+	pd = global_position.distance_to(target.global_position)
 	var sees := false
 	if pd < 38.0 and target.health > 0:
 		var to := (target.global_position - global_position).normalized()

@@ -620,7 +620,9 @@ const wss = new WebSocketServer({ server, maxPayload: 256 * 1024 });
 // tests only: CS_LAG=80 adds 80 ms (plus up to CS_JIT ms of jitter) to everything the server sends, like a real connection
 const LAG = Math.max(0, +process.env.CS_LAG || 0), JIT = Math.max(0, +process.env.CS_JIT || 0);
 if (LAG || JIT) wss.on('connection', ws => { const raw = ws.send.bind(ws); let last = 0; ws.send = d => { const at = Math.max(last, Date.now() + LAG + Math.random() * JIT); last = at; setTimeout(() => { if (ws.readyState === 1) raw(d); }, at - Date.now()); }; });
-wss.on('connection', ws => {
+const godotRelay = require('./godot_relay');   // Godot build co-op rooms live on /godot
+wss.on('connection', (ws, req) => {
+  if (req && req.url && req.url.startsWith('/godot')) return godotRelay.attach(ws);
   const p = { ws, pid: null, name: 'Survivor', look: 'PM1', room: null, ready: false, inMission: false, loaded: false, st: null, rtt: 0, msgN: 0, msgT: now() };
   ws.on('message', raw => {
     // basic flood guard

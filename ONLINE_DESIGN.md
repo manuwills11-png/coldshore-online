@@ -310,9 +310,17 @@ You get three guns (M9, AKM, R870), with recoil, aim-down-sights, reloads, trace
 
 The Forward+ look uses SDFGI, volumetric fog, SSAO/SSIL, AgX tonemapping, an HDRI sky, grass that moves in the wind, and a sea shader.
 
+**Co-op (phase 2):**
+- Up to 6 players join by room code through the same Render server, via `godot_relay.js` on `/godot`.
+- The host simulates the zombies and streams them, and guests' hits go to the host.
+- A zombie attacks whoever is nearest.
+- Downed players bleed out in 45 s, and a teammate holds E for 2 s to pick them up.
+- If the host leaves, hosting migrates to another player.
+- Barrels and ammo crates are synced. Loose physics props are not.
+
 **Not ported yet:**
 - the story
-- online co-op
+- co-op operations
 - driving
 - Haven
 - the rest of the county

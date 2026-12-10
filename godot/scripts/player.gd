@@ -5,6 +5,9 @@ extends CharacterBody3D
 signal shot_fired(pos: Vector3, loudness: float)
 signal died
 signal hud_changed
+signal net_shot(d: Dictionary)
+
+const BLEED := 45.0
 
 const WALK := 3.6
 const SPRINT := 6.4
@@ -18,6 +21,12 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var health := 100.0
 var stamina := 1.0
 var dead := false
+var down := false         # co-op: health ran out, waiting for a teammate to pick you up
+var bleed := 0.0
+var revive_t := 0.0       # how long you've been holding E on a downed teammate
+var revive_target: Node3D
+var respawn_t := 0.0
+var id := 0
 var kills := 0
 var headshots := 0
 
@@ -59,7 +68,7 @@ var hitmark := 0.0
 var sfx := {}
 
 func _ready() -> void:
-	add_to_group("player")
+	add_to_group("player"); add_to_group("players")
 	collision_layer = 2; collision_mask = 1 | 4
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.34; cap.height = 1.8
 	cs.shape = cap; cs.position.y = 0.9; cs.name = "Shape"; add_child(cs)
@@ -130,7 +139,7 @@ func _equip(i: int) -> void:
 func gun() -> Gun: return guns[gi]
 
 func _unhandled_input(e: InputEvent) -> void:
-	if dead: return
+	if dead or down: return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := MOUSE_SENS * lerpf(1.0, 0.6, ads)
 		rotate_y(-e.relative.x * sens)
@@ -158,6 +167,16 @@ func _reload() -> void:
 	_play(audio_misc, "reload")
 
 func _physics_process(dt: float) -> void:
+	if down and not dead:
+		bleed -= dt
+		velocity.x = move_toward(velocity.x, 0, dt * 8); velocity.z = move_toward(velocity.z, 0, dt * 8)
+		if not is_on_floor(): velocity.y -= gravity * dt
+		move_and_slide()
+		head.position.y = lerpf(head.position.y, 0.45, dt * 4); head.rotation.z = lerpf(head.rotation.z, 0.35, dt * 3)
+		vm_pivot.visible = false
+		if bleed <= 0:
+			dead = true; died.emit()
+		return
 	if dead:
 		velocity.x = move_toward(velocity.x, 0, dt * 8); velocity.z = move_toward(velocity.z, 0, dt * 8)
 		velocity.y -= gravity * dt; move_and_slide()
@@ -252,7 +271,7 @@ func _weapon(dt: float) -> void:
 
 func _try_fire() -> void:
 	var g := gun()
-	if cool > 0 or reloading > 0 or dead: return
+	if cool > 0 or reloading > 0 or dead or down: return
 	if g.ammo <= 0:
 		_play(audio_misc, "click"); cool = 0.3
 		if g.reserve > 0: _reload()
@@ -268,6 +287,7 @@ func _try_fire() -> void:
 	var space := get_world_3d().direct_space_state
 	var origin := cam.global_position
 	var muzzle_w := (gun_root.global_transform * g.node.transform) * g.muzzle
+	var ends := []
 	for p in g.pellets:
 		var sp := deg_to_rad(spread_now)
 		var dir := (-cam.global_basis.z).rotated(cam.global_basis.x, randf_range(-sp, sp)).rotated(cam.global_basis.y, randf_range(-sp, sp)).normalized()
@@ -277,7 +297,9 @@ func _try_fire() -> void:
 		if hit:
 			end = hit.position
 			_on_hit(hit, dir, g)
+		if ends.size() < 4: ends.append([snappedf(end.x, 0.01), snappedf(end.y, 0.01), snappedf(end.z, 0.01), 1 if hit and hit.collider.has_method("take_hit") and not hit.collider.has_method("explode") else 0])
 		if p == 0 or randf() < 0.3: Fx.tracer(fx_parent, muzzle_w, end)
+	net_shot.emit({"k": "shot", "w": gi, "l": g.loud, "e": ends})
 	if g.ammo == 0 and g.reserve > 0: get_tree().create_timer(0.25).timeout.connect(_reload)
 	hud_changed.emit()
 
@@ -289,10 +311,7 @@ func _on_hit(hit: Dictionary, dir: Vector3, g: Gun) -> void:
 		Fx.blood(fx_parent, hit.position, hit.normal, dir, res.get("head", false))
 		hitmark = 1.0
 		_play(audio_misc, "hitmark", -10.0)
-		if res.get("killed", false):
-			kills += 1
-			if res.get("head", false): headshots += 1
-			hud_changed.emit()
+		# kill credit comes back through Game.zombie_killed (here on the host, or as a "kill" message from it)
 	else:
 		Fx.impact(fx_parent, hit.position, hit.normal, col is StaticBody3D or col.get_class() == "Terrain3D")
 		if randf() < 0.25: Fx.sound_at(fx_parent, sfx["ricochet"], hit.position, -6)
@@ -301,13 +320,35 @@ func _on_hit(hit: Dictionary, dir: Vector3, g: Gun) -> void:
 
 func hurt(amount: float, from: Vector3) -> void:
 	if dead: return
+	if down: return
 	health -= amount; hurt_flash = 1.0; shake = maxf(shake, 0.6)
 	var away := (global_position - from); away.y = 0
 	velocity += away.normalized() * 2.5
 	_play(audio_misc, "flesh", -4.0)
 	hud_changed.emit()
 	if health <= 0:
-		health = 0; dead = true; died.emit()
+		health = 0
+		if Net.online() and Net.peers.size() > 0:
+			# co-op: you go down and bleed out unless someone picks you up (shorter if nobody is close)
+			down = true; reloading = 0.0
+			var near := false
+			for r in get_tree().get_nodes_in_group("remote_players"):
+				if not r.down and not r.dead and r.global_position.distance_to(global_position) < 150: near = true
+			bleed = BLEED if near else 20.0
+			hud_changed.emit()
+		else:
+			dead = true; died.emit()
+
+func revived() -> void:
+	if not down or dead: return
+	down = false; health = 40.0; head.rotation.z = 0; vm_pivot.visible = true; hurt_flash = 0.5
+	hud_changed.emit()
+
+func respawn(at: Vector3) -> void:
+	down = false; dead = false; health = 100.0; stamina = 1.0; global_position = at; velocity = Vector3.ZERO
+	head.position.y = 1.64; head.rotation = Vector3.ZERO; vm_pivot.visible = true
+	for g in guns: g.ammo = g.mag; g.reserve = maxi(g.reserve, g.mag * 2)
+	hud_changed.emit()
 
 func add_ammo(n_mags: int) -> void:
 	for g in guns: g.reserve += g.mag * n_mags

@@ -7,14 +7,18 @@ var gone := false
 
 func take_hit(dmg: float, pos: Vector3, dir: Vector3, from: Node3D) -> Dictionary:
 	apply_impulse(dir * dmg * 0.3, pos - global_position)
+	if not Net.is_host():         # co-op: the host decides when it goes up, then tells everyone
+		Net.send_host({"k": "bhit", "i": int(get_meta("iid", -1)), "d": dmg})
+		return {"killed": false, "barrel": true}
 	hp -= dmg
 	if hp <= 0 and not gone:
 		get_tree().create_timer(randf_range(0.05, 0.18)).timeout.connect(explode)
 	return {"killed": false, "barrel": true}
 
-func explode() -> void:
+func explode(from_net := false) -> void:
 	if gone: return
 	gone = true
+	if Net.online() and Net.is_host() and not from_net: Net.send_all({"k": "boom", "i": int(get_meta("iid", -1))})
 	var c := global_position
 	var game := get_node("/root/Game")
 	Fx.explosion(game.fx, c)
@@ -34,10 +38,10 @@ func explode() -> void:
 			var d: Vector3 = (o as RigidBody3D).global_position - c
 			var f := clampf(1.0 - d.length() / 10.0, 0, 1)
 			(o as RigidBody3D).apply_central_impulse((d.normalized() + Vector3.UP * 0.6) * f * 55.0 * (o as RigidBody3D).mass / 20.0)
-			if o.has_method("take_hit") and f > 0.3: o.take_hit(100.0, (o as Node3D).global_position, d.normalized(), self)
+			if o.has_method("explode") and f > 0.3 and Net.is_host(): o.take_hit(100.0, (o as Node3D).global_position, d.normalized(), self)
 		elif o.has_method("blast"):
-			o.blast(c, 9.0)
-		elif o.is_in_group("player"):
+			if Net.is_host(): o.blast(c, 9.0)     # zombies are simulated on the host; others see the result
+		elif o.is_in_group("player") and not o.is_in_group("remote_players"):
 			var d2: float = (o as Node3D).global_position.distance_to(c)
 			o.hurt(clampf(1.0 - d2 / 10.0, 0, 1) * 85.0, c)
 	var p = game.player

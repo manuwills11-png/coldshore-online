@@ -213,7 +213,7 @@ func _build_items() -> void:
 				var rb := RigidBody3D.new()
 				rb.mass = it.get("mass", 20.0); rb.position = p + Vector3.UP * 0.05; rb.rotation.y = rot
 				rb.continuous_cd = true; rb.can_sleep = true; rb.sleeping = true
-				rb.add_to_group("props")
+				rb.add_to_group("props"); rb.set_meta("iid", layout.items.find(it))
 				var cs := CollisionShape3D.new()
 				if str(it.src).ends_with("barrel"):
 					var cyl := CylinderShape3D.new(); cyl.radius = max(box.size.x, box.size.z) * 0.5; cyl.height = box.size.y; cs.shape = cyl

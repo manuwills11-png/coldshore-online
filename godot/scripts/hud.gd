@@ -12,8 +12,8 @@ var vignette: ColorRect
 var toast_t := 0.0
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vignette = ColorRect.new(); vignette.set_anchors_preset(Control.PRESET_FULL_RECT); vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette = ColorRect.new(); vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/vignette.gdshader"); vignette.material = sm; add_child(vignette)
 	ammo_lbl = _label(46, HORIZONTAL_ALIGNMENT_RIGHT); _corner(ammo_lbl, 1, 1, Rect2(-290, -104, 260, 60))
 	gun_lbl = _label(17, HORIZONTAL_ALIGNMENT_RIGHT); _corner(gun_lbl, 1, 1, Rect2(-330, -124, 300, 26))
@@ -40,15 +40,21 @@ func refresh() -> void:
 	var g = p.gun()
 	ammo_lbl.text = "%d  / %d" % [g.ammo, g.reserve]
 	gun_lbl.text = g.name.to_upper()
-	obj_lbl.text = "CLEAR GREYWATER    %d / %d dead   ·   %d headshots" % [p.kills, game.total_z, p.headshots]
+	obj_lbl.text = "CLEAR GREYWATER    %d / %d dead   ·   you: %d kills, %d headshots" % [game.dead_count(), game.total_z, p.kills, p.headshots]
+	if Net.online():
+		obj_lbl.text += "\nROOM %s   ·   %d in the squad%s" % [Net.code, Net.peers.size() + 1, "   ·   ping %d ms" % int(Net.rtt)]
 
 func toast(t: String) -> void:
 	toast_lbl.text = t; toast_t = 5.0
 
-func show_death() -> void:
-	death = ColorRect.new(); death.color = Color(0.1, 0, 0, 0.55); death.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(death)
-	var l := _label(40, HORIZONTAL_ALIGNMENT_CENTER); l.text = "YOU DIED\n\n%d killed · press Enter to try again" % game.player.kills
+func show_death(online := false) -> void:
+	death = ColorRect.new(); death.color = Color(0.1, 0, 0, 0.55); death.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(death)
+	var l := _label(40, HORIZONTAL_ALIGNMENT_CENTER)
+	l.text = ("YOU BLED OUT\n\nBack at Checkpoint Bravo in a few seconds" if online else "YOU DIED\n\n%d killed · press Enter to try again" % game.player.kills)
 	l.anchor_right = 1; l.anchor_bottom = 1; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; death.add_child(l)
+
+func hide_death() -> void:
+	if death: death.queue_free(); death = null
 
 func _process(dt: float) -> void:
 	toast_t -= dt; toast_lbl.modulate.a = clampf(toast_t, 0, 1)
@@ -81,6 +87,23 @@ func _draw() -> void:
 	draw_rect(Rect2(bl + Vector2(0, 18), Vector2(260, 5)), Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(bl + Vector2(0, 18), Vector2(260 * p.stamina, 5)), Color(0.55, 0.7, 0.75, 0.9))
 	draw_string(get_theme_default_font(), bl + Vector2(0, -8), "HEALTH  %d" % int(p.health), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.88, 0.82, 0.8))
+	# squad list, top right
+	if Net.online():
+		var y := 34.0
+		var f := get_theme_default_font()
+		for r in game.remotes.values():
+			var st: String = "DEAD" if r.dead else ("DOWN" if r.down else "%d" % int(r.health))
+			var rc := Color(1, 0.45, 0.4) if r.down or r.dead else Color(0.88, 0.9, 0.85)
+			draw_string(f, Vector2(size.x - 260, y), "%s  %s%s" % [r.pname, st, "  (host)" if r.id == Net.host_id else ""], HORIZONTAL_ALIGNMENT_LEFT, 230, 15, rc)
+			y += 20
+	if p.down and not p.dead:
+		var t := "YOU'RE DOWN · %d s · a teammate can pick you up (hold E)" % int(ceil(p.bleed))
+		draw_string(get_theme_default_font(), Vector2(size.x / 2 - 300, size.y * 0.62), t, HORIZONTAL_ALIGNMENT_CENTER, 600, 22, Color(1, 0.5, 0.45))
+	var dn = game._downed_near() if game.has_method("_downed_near") and not p.down else null
+	if dn:
+		var msg := "Hold E to pick up %s" % dn.pname
+		draw_string(get_theme_default_font(), Vector2(size.x / 2 - 200, size.y * 0.6), msg, HORIZONTAL_ALIGNMENT_CENTER, 400, 18, Color(0.95, 0.95, 0.9))
+		if game.revive_hold > 0: draw_arc(c, 26, -PI / 2, -PI / 2 + TAU * game.revive_hold / 2.0, 40, Color(0.6, 1, 0.6, 0.9), 4.0, true)
 	# reload ring
 	if p.reloading > 0:
 		var g = p.gun(); var t: float = 1.0 - p.reloading / g.reload_t
